@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>数日子 · 界面美化预览</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="studio">
+    <header class="studio-bar">
+      <div>
+        <p class="studio-kicker">本地美化预览 · 待确认</p>
+        <h1>数日子</h1>
+      </div>
+      <div class="studio-actions">
+        <button type="button" class="chip-btn is-on" data-scene="todo">有待办</button>
+        <button type="button" class="chip-btn" data-scene="empty">空状态语录</button>
+      </div>
+    </header>
+
+    <div class="phone" id="phone">
+      <div class="status-bar">
+        <span>9:41</span>
+        <span class="status-icons">●●●</span>
+      </div>
+
+      <main class="screen" id="screen">
+        <section class="hero">
+          <div class="hero-top">
+            <div>
+              <p class="brand">数日子</p>
+              <p class="meta-line">
+                <span class="zodiac-animal" title="马年" aria-label="马年">🐎</span>
+                <span>2026年12月26日</span>
+              </p>
+              <p class="meta-sub">黄帝 4723年 · 丙午年 庚子月 甲戌日</p>
+            </div>
+            <div class="month-end">
+              <span>本月</span>
+              <strong>31日</strong>
+              <em>星期六</em>
+            </div>
+          </div>
+
+          <div class="lunar-row">
+            <p class="lunar-title">冬月十八</p>
+            <div class="day-block">
+              <span class="rest-mark" aria-hidden="true">调休</span>
+              <span class="day-num">26</span>
+            </div>
+          </div>
+          <p class="pengzu">甲不开仓 · 戌不吃犬</p>
+        </section>
+
+        <section class="track-list" aria-label="连续倒数">
+          <article class="track track-festival">
+            <img class="track-bg" src="./img/festival.svg" alt="" aria-hidden="true" />
+            <span class="track-from">上一节日</span>
+            <span class="track-line"><i></i><em>6天</em><i></i></span>
+            <span class="track-to">元旦 <small>休三天</small></span>
+          </article>
+          <article class="track track-term">
+            <img class="track-bg" src="./img/term.svg" alt="" aria-hidden="true" />
+            <span class="track-from">冬至</span>
+            <span class="track-line"><i></i><em>10天</em><i></i></span>
+            <span class="track-to">小寒</span>
+          </article>
+          <article class="track track-zodiac">
+            <img class="track-bg" src="./img/zodiac.svg" alt="" aria-hidden="true" />
+            <span class="track-from">摩羯座</span>
+            <span class="track-line"><i></i><em>25天</em><i></i></span>
+            <span class="track-to">水瓶座</span>
+          </article>
+        </section>
+
+        <section class="panel" id="todoPanel">
+          <div class="panel-head">
+            <h2>待办</h2>
+            <button type="button" class="fab" id="addTodoBtn" aria-label="添加待办">+</button>
+          </div>
+          <ul class="todo-list" id="todoList"></ul>
+        </section>
+
+        <section class="panel hidden" id="quotePanel">
+          <div class="panel-head">
+            <div class="quote-source-wrap">
+              <h2 id="quoteSource">法句经</h2>
+              <span class="quote-school" id="quoteSchool">佛家</span>
+            </div>
+            <button type="button" class="fab" id="addTodoBtnEmpty" aria-label="添加待办">+</button>
+          </div>
+          <p class="quote-text" id="quoteText"></p>
+        </section>
+      </main>
+
+      <footer class="dock">
+        <button type="button" class="surprise" id="surpriseBtn">惊喜</button>
+      </footer>
+
+      <div class="sheet hidden" id="surpriseSheet" role="dialog" aria-modal="true">
+        <div class="sheet-stack">
+          <div class="sheet-card" id="surpriseCard"></div>
+          <button type="button" class="sheet-close" id="closeSheet">收起</button>
+        </div>
+      </div>
+
+      <div class="dialog hidden" id="todoDialog">
+        <form class="dialog-card" id="todoForm">
+          <h3>记下今天要做的事</h3>
+          <input id="todoInput" maxlength="24" placeholder="例如：整理年终清单" />
+          <div class="dialog-actions">
+            <button type="button" class="text-btn" id="cancelTodo">取消</button>
+            <button type="submit" class="filled-btn">加入</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  <script src="./app.js"></script>
+</body>
+</html>
