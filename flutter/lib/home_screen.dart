@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'calendar.dart';
+import 'notifications.dart';
 import 'quotes.dart';
 import 'storage.dart';
 import 'theme.dart';
@@ -19,12 +20,13 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
-  final DayInfo day = buildDayInfo();
-  final Quote quote = quoteOfDay();
+class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  late DayInfo day;
+  late Quote quote;
   late final AnimationController fade;
   DateTime now = DateTime.now();
   Timer? countdownTimer;
+  Timer? midnightTimer;
   List<Todo> todos = [];
   bool ready = false;
   int surpriseIndex = 0;
@@ -35,19 +37,19 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    day = buildDayInfo(now);
+    quote = quoteOfDay(now);
     fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 320))..forward();
-    if (hasOneDayTrack) {
-      countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted) return;
-        setState(() => now = DateTime.now());
-      });
-    }
+    _syncCountdownTimer();
+    _scheduleMidnightRefresh();
     loadTodos().then((items) {
       if (!mounted) return;
       setState(() {
         todos = items;
         ready = true;
       });
+      syncTodoNotifications(items);
     }).catchError((Object err, StackTrace stack) {
       debugPrint('加载待办失败: $err\n$stack');
       if (!mounted) return;
@@ -55,8 +57,58 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     });
   }
 
+  void _syncCountdownTimer() {
+    countdownTimer?.cancel();
+    countdownTimer = null;
+    if (hasOneDayTrack) {
+      countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        final current = DateTime.now();
+        if (current.year != day.year || current.month != day.month || current.day != day.day) {
+          _refreshForNewDay();
+          return;
+        }
+        setState(() => now = current);
+      });
+    }
+  }
+
+  void _scheduleMidnightRefresh() {
+    midnightTimer?.cancel();
+    final current = DateTime.now();
+    final nextMidnight = DateTime(current.year, current.month, current.day + 1, 0, 0, 1);
+    final delay = nextMidnight.difference(current);
+    midnightTimer = Timer(delay.isNegative ? const Duration(seconds: 1) : delay, _refreshForNewDay);
+  }
+
+  void _refreshForNewDay() {
+    if (!mounted) return;
+    final current = DateTime.now();
+    setState(() {
+      now = current;
+      day = buildDayInfo(current);
+      quote = quoteOfDay(current);
+    });
+    _syncCountdownTimer();
+    _scheduleMidnightRefresh();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      final current = DateTime.now();
+      if (current.year != day.year || current.month != day.month || current.day != day.day) {
+        _refreshForNewDay();
+      } else {
+        _scheduleMidnightRefresh();
+      }
+    }
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    midnightTimer?.cancel();
     countdownTimer?.cancel();
     fade.dispose();
     super.dispose();
@@ -79,14 +131,27 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final value = draft?.text.trim() ?? '';
     if (value.isEmpty || draft == null) return;
     if (draft.dueDate.isBefore(minAllowedDueDate())) return;
-    await persist([
-      Todo(id: '${DateTime.now().millisecondsSinceEpoch}', text: value, done: false, dueDate: draft.dueDate),
-      ...todos,
-    ]);
+    final created = Todo(
+      id: '${DateTime.now().millisecondsSinceEpoch}',
+      text: value,
+      done: false,
+      dueDate: draft.dueDate,
+    );
+    await persist([created, ...todos]);
+    await scheduleTodoNotification(created);
   }
 
-  Future<void> toggleTodo(String id) {
-    return persist(todos.map((item) => item.id == id ? item.copyWith(done: !item.done) : item).toList());
+  Future<void> toggleTodo(String id) async {
+    Todo? updated;
+    final next = todos.map((item) {
+      if (item.id != id) return item;
+      updated = item.copyWith(done: !item.done);
+      return updated!;
+    }).toList();
+    await persist(next);
+    if (updated != null) {
+      await scheduleTodoNotification(updated!);
+    }
   }
 
   List<({String title, String body})> get surprisePages {
@@ -377,11 +442,8 @@ class _TrackRow extends StatelessWidget {
     final fadedFromAccent = Color.lerp(fromTheme.accent, AppColors.onVariant, 0.38)!;
     final activeInk = Color.lerp(fadedFromInk, toTheme.ink, track.progress)!;
 
-    final icon = switch (kind) {
-      _TrackKind.festival => const FestivalIcon(),
-      _TrackKind.term => const TermIcon(),
-      _TrackKind.zodiac => const ZodiacIcon(),
-    };
+    final leftIcon = TrackNodeIcon(name: track.from, color: fadedFromInk);
+    final rightIcon = TrackNodeIcon(name: track.to, color: toTheme.accent);
     final centerLabel = track.days == 1 ? _formatCountdown(track.toDate, now) : '剩 ${track.days} 天';
     final showFromRest = kind == _TrackKind.festival && track.fromExtra != null;
     final showToRest = kind == _TrackKind.festival && track.extra != null;
@@ -457,7 +519,7 @@ class _TrackRow extends StatelessWidget {
             ),
             child: Opacity(
               opacity: 0.55,
-              child: SizedBox(width: 24, height: 24, child: FittedBox(child: icon)),
+              child: SizedBox(width: 24, height: 24, child: FittedBox(child: leftIcon)),
             ),
           ),
           const SizedBox(width: 6),
@@ -483,10 +545,7 @@ class _TrackRow extends StatelessWidget {
             child: SizedBox(
               width: 24,
               height: 24,
-              child: Transform.flip(
-                flipX: true,
-                child: FittedBox(child: icon),
-              ),
+              child: FittedBox(child: rightIcon),
             ),
           ),
           const SizedBox(width: 4),
@@ -787,6 +846,14 @@ class _TodoPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pending = todos.where((item) => !item.done).toList()
+      ..sort((a, b) {
+        if (a.dueDate == null && b.dueDate == null) return a.id.compareTo(b.id);
+        if (a.dueDate == null) return 1;
+        if (b.dueDate == null) return -1;
+        final cmp = a.dueDate!.compareTo(b.dueDate!);
+        return cmp != 0 ? cmp : a.id.compareTo(b.id);
+      });
     return Container(
       margin: const EdgeInsets.only(top: 14),
       padding: const EdgeInsets.all(16),
@@ -803,55 +870,51 @@ class _TodoPanel extends StatelessWidget {
               ],
             ),
           ),
-          for (var i = 0; i < todos.length; i += 1)
+          for (var i = 0; i < pending.length; i += 1)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Opacity(
-                opacity: todos[i].done ? 0.72 : 1,
-                child: Material(
-                  color: todoTints[i % todoTints.length],
+              child: Material(
+                color: todoTints[i % todoTints.length],
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
                   borderRadius: BorderRadius.circular(14),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: () => onToggle(todos[i].id),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 42),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 16,
-                              height: 16,
-                              decoration: BoxDecoration(
-                                color: todos[i].done ? AppColors.primary : Colors.transparent,
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(color: AppColors.primary, width: 1.5),
-                              ),
+                  onTap: () => onToggle(pending[i].id),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 42),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 16,
+                            height: 16,
+                            decoration: BoxDecoration(
+                              color: Colors.transparent,
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: AppColors.primary, width: 1.5),
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    todos[i].text,
-                                    style: TextStyle(
-                                      fontSize: 15,
-                                      color: todos[i].done ? AppColors.onVariant : AppColors.onSurface,
-                                      decoration: todos[i].done ? TextDecoration.lineThrough : null,
-                                    ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  pending[i].text,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    color: AppColors.onSurface,
                                   ),
-                                  if (todos[i].dueDate != null)
-                                    Text(
-                                      formatDueDate(todos[i].dueDate!),
-                                      style: const TextStyle(fontSize: 11, color: AppColors.onVariant),
-                                    ),
-                                ],
-                              ),
+                                ),
+                                if (pending[i].dueDate != null)
+                                  Text(
+                                    formatDueDate(pending[i].dueDate!),
+                                    style: const TextStyle(fontSize: 11, color: AppColors.onVariant),
+                                  ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
