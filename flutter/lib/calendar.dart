@@ -1,0 +1,185 @@
+import 'package:lunar/lunar.dart';
+
+import 'types.dart';
+
+const _animalIcons = {
+  '鼠': '🐭',
+  '牛': '🐮',
+  '虎': '🐯',
+  '兔': '🐰',
+  '龙': '🐲',
+  '蛇': '🐍',
+  '马': '🐴',
+  '羊': '🐑',
+  '猴': '🐵',
+  '鸡': '🐔',
+  '狗': '🐶',
+  '猪': '🐷',
+};
+
+class _ZodiacBound {
+  const _ZodiacBound(this.name, this.month, this.day);
+  final String name;
+  final int month;
+  final int day;
+}
+
+const _zodiacBounds = [
+  _ZodiacBound('摩羯座', 1, 1),
+  _ZodiacBound('水瓶座', 1, 20),
+  _ZodiacBound('双鱼座', 2, 19),
+  _ZodiacBound('白羊座', 3, 21),
+  _ZodiacBound('金牛座', 4, 20),
+  _ZodiacBound('双子座', 5, 21),
+  _ZodiacBound('巨蟹座', 6, 22),
+  _ZodiacBound('狮子座', 7, 23),
+  _ZodiacBound('处女座', 8, 23),
+  _ZodiacBound('天秤座', 9, 23),
+  _ZodiacBound('天蝎座', 10, 24),
+  _ZodiacBound('射手座', 11, 23),
+  _ZodiacBound('摩羯座', 12, 22),
+];
+
+class _FestivalPoint {
+  const _FestivalPoint(this.name, this.solar);
+  final String name;
+  final Solar solar;
+}
+
+int _daysBetween(DateTime from, Solar to) {
+  final start = DateTime.utc(from.year, from.month, from.day);
+  final end = DateTime.utc(to.getYear(), to.getMonth(), to.getDay());
+  return end.difference(start).inDays;
+}
+
+Solar? _findTerm(int year, String name) {
+  for (var month = 1; month <= 12; month += 1) {
+    for (var day = 1; day <= 31; day += 1) {
+      try {
+        final solar = Solar.fromYmd(year, month, day);
+        if (solar.getMonth() != month) continue;
+        if (solar.getLunar().getJieQi() == name) return solar;
+      } catch (_) {
+        // 跳过无效日期
+      }
+    }
+  }
+  return null;
+}
+
+List<_FestivalPoint> _festivalsOfYear(int year) {
+  final qingming = Lunar.fromYmd(year, 3, 1).getSolar();
+  final qingmingTerm = _findTerm(year, '清明') ?? qingming;
+  final points = [
+    _FestivalPoint('元旦', Solar.fromYmd(year, 1, 1)),
+    _FestivalPoint('春节', Lunar.fromYmd(year, 1, 1).getSolar()),
+    _FestivalPoint('清明', qingmingTerm),
+    _FestivalPoint('劳动节', Solar.fromYmd(year, 5, 1)),
+    _FestivalPoint('端午', Lunar.fromYmd(year, 5, 5).getSolar()),
+    _FestivalPoint('中秋', Lunar.fromYmd(year, 8, 15).getSolar()),
+    _FestivalPoint('国庆', Solar.fromYmd(year, 10, 1)),
+  ];
+  points.sort((a, b) => a.solar.toYmd().compareTo(b.solar.toYmd()));
+  return points;
+}
+
+int _restDaysOf(Solar solar) {
+  final holiday = HolidayUtil.getHolidayByYmd(solar.getYear(), solar.getMonth(), solar.getDay());
+  if (holiday == null || holiday.isWork()) return 0;
+  final target = holiday.getTarget();
+  return HolidayUtil.getHolidaysByYear(solar.getYear())
+      .where((item) => item.getTarget() == target && !item.isWork())
+      .length;
+}
+
+TrackInfo _festivalTrack(DateTime today) {
+  final year = today.year;
+  final points = [..._festivalsOfYear(year - 1), ..._festivalsOfYear(year), ..._festivalsOfYear(year + 1)];
+  final todaySolar = Solar.fromDate(today);
+  var prev = points.first;
+  var next = points.last;
+  for (final point in points) {
+    if (point.solar.toYmd().compareTo(todaySolar.toYmd()) <= 0) prev = point;
+    if (point.solar.toYmd().compareTo(todaySolar.toYmd()) > 0) {
+      next = point;
+      break;
+    }
+  }
+  final rest = _restDaysOf(next.solar);
+  final from = prev.solar.toYmd() == todaySolar.toYmd()
+      ? prev.name
+      : prev.name == next.name
+          ? '上一节日'
+          : prev.name;
+  return TrackInfo(
+    from: from,
+    to: next.name,
+    days: _daysBetween(today, next.solar).clamp(0, 9999).toInt(),
+    extra: rest > 0 ? '休$rest天' : null,
+  );
+}
+
+TrackInfo _termTrack(DateTime today) {
+  final lunar = Solar.fromDate(today).getLunar();
+  final prev = lunar.getPrevJieQi(true);
+  final next = lunar.getNextJieQi(true);
+  return TrackInfo(
+    from: prev.getName(),
+    to: next.getName(),
+    days: _daysBetween(today, next.getSolar()).clamp(0, 9999).toInt(),
+  );
+}
+
+TrackInfo _zodiacTrack(DateTime today) {
+  final month = today.month;
+  final day = today.day;
+  var current = _zodiacBounds.first;
+  var next = _zodiacBounds[1];
+  for (var i = 0; i < _zodiacBounds.length; i += 1) {
+    final bound = _zodiacBounds[i];
+    if (month > bound.month || (month == bound.month && day >= bound.day)) {
+      current = bound;
+      next = i + 1 < _zodiacBounds.length ? _zodiacBounds[i + 1] : const _ZodiacBound('水瓶座', 1, 20);
+    }
+  }
+  final nextYear = next.month == 1 && month == 12 ? today.year + 1 : today.year;
+  final nextSolar = Solar.fromYmd(nextYear, next.month, next.day);
+  return TrackInfo(
+    from: current.name,
+    to: next.name,
+    days: _daysBetween(today, nextSolar).clamp(0, 9999).toInt(),
+  );
+}
+
+String _restMarkOf(DateTime today) {
+  final holiday = HolidayUtil.getHolidayByYmd(today.year, today.month, today.day);
+  if (holiday != null) return holiday.isWork() ? '调休' : '休';
+  return today.weekday == DateTime.saturday || today.weekday == DateTime.sunday ? '休' : '';
+}
+
+String _shortPengzu(String text) => text.length <= 4 ? text : text.substring(0, 4);
+
+DayInfo buildDayInfo([DateTime? today]) {
+  final date = today ?? DateTime.now();
+  final solar = Solar.fromDate(date);
+  final lunar = solar.getLunar();
+  final animal = lunar.getYearShengXiao();
+  return DayInfo(
+    year: solar.getYear(),
+    month: solar.getMonth(),
+    day: solar.getDay(),
+    weekLabel: '星期${solar.getWeekInChinese()}',
+    monthEnd: DateTime(date.year, date.month + 1, 0).day,
+    animal: animal,
+    animalIcon: _animalIcons[animal] ?? '🐾',
+    huangdiYear: lunar.getYear() + 2697,
+    ganzhiLine:
+        '黄帝 ${lunar.getYear() + 2697}年 · ${lunar.getYearInGanZhi()}年 ${lunar.getMonthInGanZhi()}月 ${lunar.getDayInGanZhi()}日',
+    lunarTitle: '${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}',
+    restMark: _restMarkOf(date),
+    pengzu: '${_shortPengzu(lunar.getPengZuGan())} · ${_shortPengzu(lunar.getPengZuZhi())}',
+    festival: _festivalTrack(date),
+    term: _termTrack(date),
+    zodiac: _zodiacTrack(date),
+  );
+}
