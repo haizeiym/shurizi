@@ -123,6 +123,7 @@ TrackInfo _festivalTrack(DateTime today) {
       break;
     }
   }
+  final fromRest = _restDaysOf(prev.solar);
   final rest = _restDaysOf(next.solar);
   final days = _daysBetween(today, next.solar).clamp(0, 9999).toInt();
   final total = _daysBetweenSolar(prev.solar, next.solar);
@@ -133,6 +134,8 @@ TrackInfo _festivalTrack(DateTime today) {
           : prev.name;
   return TrackInfo(
     from: from,
+    fromMeta: _formatToMeta(prev.solar),
+    fromExtra: fromRest > 0 ? '休$fromRest天' : null,
     to: next.name,
     days: days,
     progress: _calcProgress(total, days),
@@ -150,6 +153,7 @@ TrackInfo _termTrack(DateTime today) {
   final total = _daysBetweenSolar(prev.getSolar(), next.getSolar());
   return TrackInfo(
     from: prev.getName(),
+    fromMeta: _formatToMeta(prev.getSolar()),
     to: next.getName(),
     days: days,
     progress: _calcProgress(total, days),
@@ -180,6 +184,7 @@ TrackInfo _zodiacTrack(DateTime today) {
   final total = _daysBetweenSolar(prevSolar, nextSolar);
   return TrackInfo(
     from: current.name,
+    fromMeta: _formatToMeta(prevSolar),
     to: next.name,
     days: days,
     progress: _calcProgress(total, days),

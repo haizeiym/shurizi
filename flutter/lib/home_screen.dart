@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPicker;
 import 'package:material_ui/material_ui.dart';
@@ -362,130 +363,177 @@ class _TrackRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = switch (kind) {
-      _TrackKind.festival => (bg: const Color(0xFFF8E4DC), from: const Color(0xFFA34438), to: const Color(0xFF7A241C), days: const Color(0xFFB42318)),
-      _TrackKind.term => (bg: const Color(0xFFE4EEDC), from: const Color(0xFF4D6B44), to: const Color(0xFF2F4A2A), days: const Color(0xFF2F6B3A)),
-      _TrackKind.zodiac => (bg: const Color(0xFFF3EAD3), from: const Color(0xFF8A6A2D), to: const Color(0xFF5C4518), days: const Color(0xFF9A7420)),
+    final fallback = switch (kind) {
+      _TrackKind.festival => const TrackNodeTheme(bg: Color(0xFFF8E4DC), ink: Color(0xFF8C2D22), accent: Color(0xFFB42318)),
+      _TrackKind.term => const TrackNodeTheme(bg: Color(0xFFE4EEDC), ink: Color(0xFF345630), accent: Color(0xFF2F6B3A)),
+      _TrackKind.zodiac => const TrackNodeTheme(bg: Color(0xFFF3EAD3), ink: Color(0xFF6B501E), accent: Color(0xFF9A7420)),
     };
+    final fromTheme = trackNodeTheme(track.from, fallback: fallback);
+    final toTheme = trackNodeTheme(track.to, fallback: fallback);
+    // 左侧融入暖纸底色与低饱和灰棕，营造“已流逝时光”的褪色感；右侧保持鲜活饱满，形成由旧渐新的自然过渡
+    final fadedFromBg = Color.lerp(AppColors.surface, fromTheme.bg, 0.62)!;
+    final midBg = Color.lerp(fadedFromBg, toTheme.bg, 0.5)!;
+    final fadedFromInk = Color.lerp(fromTheme.ink, AppColors.onVariant, 0.42)!;
+    final fadedFromAccent = Color.lerp(fromTheme.accent, AppColors.onVariant, 0.38)!;
+    final activeInk = Color.lerp(fadedFromInk, toTheme.ink, track.progress)!;
+
     final icon = switch (kind) {
       _TrackKind.festival => const FestivalIcon(),
       _TrackKind.term => const TermIcon(),
       _TrackKind.zodiac => const ZodiacIcon(),
     };
     final centerLabel = track.days == 1 ? _formatCountdown(track.toDate, now) : '剩 ${track.days} 天';
-    final showRest = kind == _TrackKind.festival && track.extra != null;
+    final showFromRest = kind == _TrackKind.festival && track.fromExtra != null;
+    final showToRest = kind == _TrackKind.festival && track.extra != null;
 
     return Container(
-      constraints: const BoxConstraints(minHeight: 54),
+      constraints: const BoxConstraints(minHeight: 62),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(color: palette.bg, borderRadius: BorderRadius.circular(14)),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        gradient: LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [fadedFromBg, midBg, toTheme.bg],
+          stops: const [0.0, 0.5, 1.0],
+        ),
+      ),
       clipBehavior: Clip.hardEdge,
-      child: Stack(
-        alignment: Alignment.center,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Positioned(
-            left: 2,
-            top: 0,
-            bottom: 0,
-            child: Center(child: Opacity(opacity: 0.24, child: icon)),
-          ),
-          Positioned(
-            right: 2,
-            top: 0,
-            bottom: 0,
-            child: Center(
-              child: Opacity(
-                opacity: 0.24,
-                child: Transform.flip(flipX: true, child: icon),
-              ),
-            ),
-          ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              SizedBox(
-                width: 68,
-                child: Text(
+          SizedBox(
+            width: 60,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  track.fromMeta,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 10,
+                    height: 1.1,
+                    color: fadedFromInk.withValues(alpha: 0.52),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
                   track.from,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: AppFonts.display,
+                    fontSize: 15,
+                    height: 1.15,
+                    fontWeight: FontWeight.w500,
+                    color: fadedFromInk.withValues(alpha: 0.72),
+                  ),
+                ),
+                if (showFromRest) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    track.fromExtra!,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 10,
+                      height: 1.1,
+                      fontWeight: FontWeight.w500,
+                      color: fadedFromAccent.withValues(alpha: 0.65),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 4),
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.28),
+              shape: BoxShape.circle,
+            ),
+            child: Opacity(
+              opacity: 0.55,
+              child: SizedBox(width: 24, height: 24, child: FittedBox(child: icon)),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: _WalkingTrackProgress(
+              progress: track.progress,
+              label: centerLabel,
+              startColor: fadedFromAccent,
+              endColor: toTheme.accent,
+              remainingTextColor: toTheme.ink,
+              walkerColor: activeInk,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.48),
+              shape: BoxShape.circle,
+            ),
+            child: SizedBox(
+              width: 24,
+              height: 24,
+              child: Transform.flip(
+                flipX: true,
+                child: FittedBox(child: icon),
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          SizedBox(
+            width: 60,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  track.toMeta,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 10,
+                    height: 1.1,
+                    color: toTheme.ink.withValues(alpha: 0.8),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  track.to,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                    fontFamily: AppFonts.display,
                     fontSize: 16,
                     height: 1.15,
                     fontWeight: FontWeight.w600,
-                    color: palette.from,
+                    color: toTheme.ink,
                   ),
                 ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        centerLabel,
-                        style: TextStyle(
-                          fontSize: 11,
-                          height: 1.1,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.4,
-                          color: palette.days,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      _AnimatedTrackProgress(progress: track.progress, color: palette.days),
-                    ],
+                if (showToRest) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    track.extra!,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 10,
+                      height: 1.1,
+                      fontWeight: FontWeight.w600,
+                      color: toTheme.accent,
+                    ),
                   ),
-                ),
-              ),
-              SizedBox(
-                width: 92,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      track.toMeta,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 10,
-                        height: 1.1,
-                        color: palette.from.withValues(alpha: 0.85),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      track.to,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.right,
-                      style: TextStyle(
-                        fontFamily: AppFonts.display,
-                        fontSize: 16,
-                        height: 1.15,
-                        fontWeight: FontWeight.w600,
-                        color: palette.to,
-                      ),
-                    ),
-                    if (showRest) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        track.extra!,
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 10,
-                          height: 1.1,
-                          fontWeight: FontWeight.w600,
-                          color: palette.days,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
+                ],
+              ],
+            ),
           ),
         ],
       ),
@@ -493,82 +541,241 @@ class _TrackRow extends StatelessWidget {
   }
 }
 
-class _AnimatedTrackProgress extends StatefulWidget {
-  const _AnimatedTrackProgress({required this.progress, required this.color});
+class _WalkingTrackProgress extends StatefulWidget {
+  const _WalkingTrackProgress({
+    required this.progress,
+    required this.label,
+    required this.startColor,
+    required this.endColor,
+    required this.remainingTextColor,
+    required this.walkerColor,
+  });
+
   final double progress;
-  final Color color;
+  final String label;
+  final Color startColor;
+  final Color endColor;
+  final Color remainingTextColor;
+  final Color walkerColor;
 
   @override
-  State<_AnimatedTrackProgress> createState() => _AnimatedTrackProgressState();
+  State<_WalkingTrackProgress> createState() => _WalkingTrackProgressState();
 }
 
-class _AnimatedTrackProgressState extends State<_AnimatedTrackProgress> with SingleTickerProviderStateMixin {
-  late final AnimationController shimmer;
+class _WalkingTrackProgressState extends State<_WalkingTrackProgress> with SingleTickerProviderStateMixin {
+  late final AnimationController walk;
 
   @override
   void initState() {
     super.initState();
-    shimmer = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200))..repeat();
+    walk = AnimationController(vsync: this, duration: const Duration(milliseconds: 640))..repeat();
   }
 
   @override
   void dispose() {
-    shimmer.dispose();
+    walk.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final target = widget.progress.clamp(0.06, 1.0);
+    final target = widget.progress.clamp(0.08, 1.0);
+    const totalHeight = 50.0;
+    const barHeight = 16.0;
+    const barTop = (totalHeight - barHeight) / 2;
+    const walkerWidth = 16.0;
+    const walkerHeight = 18.0;
+
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0.0, end: target),
+      tween: Tween(begin: 0.08, end: target),
       duration: const Duration(milliseconds: 680),
       curve: Curves.easeOutCubic,
       builder: (context, value, _) {
         return SizedBox(
-          height: 6,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final fillWidth = (constraints.maxWidth * value).clamp(6.0, constraints.maxWidth);
-                return Stack(
-                  children: [
-                    Container(color: widget.color.withValues(alpha: 0.16)),
-                    SizedBox(
-                      width: fillWidth,
-                      height: 6,
-                      child: AnimatedBuilder(
-                        animation: shimmer,
-                        builder: (context, _) {
-                          final slide = shimmer.value * 2.4 - 0.7;
-                          return DecoratedBox(
+          height: totalHeight,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              final fillWidth = (width * value).clamp(barHeight, width);
+              final remainingWidth = width - fillWidth;
+              final minLabelWidth = widget.label.contains(':') ? 54.0 : 40.0;
+              final showInRemaining = remainingWidth >= minLabelWidth;
+              final walkerLeft = (fillWidth - walkerWidth * 0.55).clamp(0.0, (width - walkerWidth).clamp(0.0, width));
+
+              return Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: barTop,
+                    height: barHeight,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: Stack(
+                        children: [
+                          Container(
                             decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(999),
                               gradient: LinearGradient(
-                                begin: Alignment(slide - 0.5, 0),
-                                end: Alignment(slide + 0.5, 0),
                                 colors: [
-                                  widget.color.withValues(alpha: 0.72),
-                                  widget.color.withValues(alpha: 0.96),
-                                  Colors.white.withValues(alpha: 0.55),
-                                  widget.color.withValues(alpha: 0.82),
+                                  widget.startColor.withValues(alpha: 0.14),
+                                  widget.endColor.withValues(alpha: 0.16),
                                 ],
-                                stops: const [0.0, 0.35, 0.55, 1.0],
                               ),
                             ),
-                          );
-                        },
+                          ),
+                          SizedBox(
+                            width: fillWidth,
+                            height: barHeight,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(999),
+                                gradient: LinearGradient(
+                                  colors: [
+                                    widget.startColor.withValues(alpha: 0.85),
+                                    Color.lerp(widget.startColor, widget.endColor, value)!.withValues(alpha: 0.92),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (showInRemaining)
+                            Positioned(
+                              left: fillWidth + 3,
+                              right: 4,
+                              top: 0,
+                              bottom: 0,
+                              child: Center(
+                                child: Text(
+                                  widget.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.fade,
+                                  softWrap: false,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    height: 1,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.3,
+                                    color: widget.remainingTextColor.withValues(alpha: 0.9),
+                                  ),
+                                ),
+                              ),
+                            )
+                          else
+                            Positioned(
+                              left: 4,
+                              width: (fillWidth - 8).clamp(0.0, width),
+                              top: 0,
+                              bottom: 0,
+                              child: Center(
+                                child: Text(
+                                  widget.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.fade,
+                                  softWrap: false,
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    height: 1,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.3,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                  ],
-                );
-              },
-            ),
+                  ),
+                  Positioned(
+                    left: walkerLeft,
+                    top: barTop - walkerHeight + 2,
+                    width: walkerWidth,
+                    height: walkerHeight,
+                    child: AnimatedBuilder(
+                      animation: walk,
+                      builder: (context, _) {
+                        return CustomPaint(
+                          painter: _WalkerPainter(
+                            phase: walk.value * math.pi * 2,
+                            color: widget.walkerColor,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         );
       },
     );
+  }
+}
+
+class _WalkerPainter extends CustomPainter {
+  const _WalkerPainter({required this.phase, required this.color});
+
+  final double phase;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final swing = math.sin(phase);
+    final bob = -swing.abs() * 1.1;
+
+    final stroke = Paint()
+      ..color = color
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    final fill = Paint()..color = color;
+
+    final cx = size.width * 0.5;
+    final headY = 4.2 + bob;
+    final shoulderY = 7.4 + bob;
+    final hipY = 12.8 + bob;
+    final footBaseY = size.height - 1.2;
+
+    // 头部
+    canvas.drawCircle(Offset(cx + 0.6, headY), 2.3, fill);
+    // 躯干（微向前倾）
+    canvas.drawLine(Offset(cx + 0.4, shoulderY), Offset(cx - 0.4, hipY), stroke);
+
+    // 前后摆动的手臂
+    final armDx = swing * 3.2;
+    canvas.drawLine(
+      Offset(cx + 0.3, shoulderY + 0.8),
+      Offset(cx + 0.6 + armDx, shoulderY + 4.4),
+      stroke..strokeWidth = 1.5,
+    );
+    canvas.drawLine(
+      Offset(cx + 0.3, shoulderY + 0.8),
+      Offset(cx + 0.2 - armDx, shoulderY + 4.4),
+      stroke..strokeWidth = 1.5,
+    );
+
+    // 交替迈步的双腿
+    final legDx = swing * 3.8;
+    final frontLift = swing > 0 ? swing * 1.4 : 0.0;
+    final backLift = swing < 0 ? -swing * 1.4 : 0.0;
+    stroke.strokeWidth = 1.7;
+    canvas.drawLine(
+      Offset(cx - 0.4, hipY),
+      Offset(cx - 0.2 + legDx, footBaseY - frontLift),
+      stroke,
+    );
+    canvas.drawLine(
+      Offset(cx - 0.4, hipY),
+      Offset(cx - 0.2 - legDx, footBaseY - backLift),
+      stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _WalkerPainter oldDelegate) {
+    return oldDelegate.phase != phase || oldDelegate.color != color;
   }
 }
 

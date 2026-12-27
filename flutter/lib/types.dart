@@ -72,20 +72,24 @@ class Quote {
 class TrackInfo {
   const TrackInfo({
     required this.from,
+    required this.fromMeta,
     required this.to,
     required this.days,
     required this.progress,
     required this.toDate,
     required this.toMeta,
+    this.fromExtra,
     this.extra,
   });
 
   final String from;
+  final String fromMeta;
   final String to;
   final int days;
   final double progress;
   final DateTime toDate;
   final String toMeta;
+  final String? fromExtra;
   final String? extra;
 }
 
