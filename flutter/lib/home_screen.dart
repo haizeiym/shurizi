@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoPicker;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -19,16 +22,25 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   final DayInfo day = buildDayInfo();
   final Quote quote = quoteOfDay();
   late final AnimationController fade;
+  DateTime now = DateTime.now();
+  Timer? countdownTimer;
   List<Todo> todos = [];
   bool ready = false;
   int surpriseIndex = 0;
 
   bool get showQuote => todos.isEmpty || todos.every((item) => item.done);
+  bool get hasOneDayTrack => day.festival.days == 1 || day.term.days == 1 || day.zodiac.days == 1;
 
   @override
   void initState() {
     super.initState();
     fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 320))..forward();
+    if (hasOneDayTrack) {
+      countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        setState(() => now = DateTime.now());
+      });
+    }
     loadTodos().then((items) {
       if (!mounted) return;
       setState(() {
@@ -44,6 +56,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 
   @override
   void dispose() {
+    countdownTimer?.cancel();
     fade.dispose();
     super.dispose();
   }
@@ -64,8 +77,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
     final value = draft?.text.trim() ?? '';
     if (value.isEmpty || draft == null) return;
-    final today = dateOnly(DateTime.now());
-    if (draft.dueDate.isBefore(today)) return;
+    if (draft.dueDate.isBefore(minAllowedDueDate())) return;
     await persist([
       Todo(id: '${DateTime.now().millisecondsSinceEpoch}', text: value, done: false, dueDate: draft.dueDate),
       ...todos,
@@ -118,17 +130,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               children: [
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(22, 8, 22, 16),
+                    padding: const EdgeInsets.fromLTRB(22, 4, 22, 12),
                     children: [
                       _Hero(day: day),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 2),
                       _LunarBlock(day: day),
-                      const SizedBox(height: 10),
-                      _TrackRow(kind: _TrackKind.festival, track: day.festival),
+                      const SizedBox(height: 8),
+                      _TrackRow(kind: _TrackKind.festival, track: day.festival, now: now),
                       const SizedBox(height: 6),
-                      _TrackRow(kind: _TrackKind.term, track: day.term),
+                      _TrackRow(kind: _TrackKind.term, track: day.term, now: now),
                       const SizedBox(height: 6),
-                      _TrackRow(kind: _TrackKind.zodiac, track: day.zodiac),
+                      _TrackRow(kind: _TrackKind.zodiac, track: day.zodiac, now: now),
                       if (ready)
                         AnimatedSwitcher(
                           duration: const Duration(milliseconds: 320),
@@ -177,41 +189,49 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('数日子', style: TextStyle(fontFamily: AppFonts.display, fontSize: 28, color: AppColors.onSurface)),
-              const SizedBox(height: 6),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Container(
-                    width: 28,
-                    height: 28,
-                    alignment: Alignment.center,
-                    decoration: const BoxDecoration(color: AppColors.primaryContainer, shape: BoxShape.circle),
-                    child: Text(day.animalIcon, style: const TextStyle(fontSize: 16)),
+                  const Text(
+                    '数日子',
+                    style: TextStyle(fontFamily: AppFonts.display, fontSize: 28, height: 1.05, color: AppColors.onSurface),
                   ),
                   const SizedBox(width: 8),
-                  Text('${day.year}年${day.month}月${day.day}日', style: const TextStyle(fontSize: 13, color: AppColors.onSurface)),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 3),
+                    child: Text(
+                      '${day.year}年${day.month}月',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        height: 1,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: 0.6,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 6),
-              Text(day.ganzhiLine, style: const TextStyle(fontSize: 13, color: AppColors.onVariant)),
+              const SizedBox(height: 5),
+              Text(day.ganzhiLine, style: const TextStyle(fontSize: 12.5, color: AppColors.onVariant)),
             ],
           ),
         ),
         const SizedBox(width: 12),
         Container(
-          constraints: const BoxConstraints(minWidth: 72),
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-          decoration: BoxDecoration(color: const Color(0xFFF6E4D8), borderRadius: BorderRadius.circular(18)),
+          constraints: const BoxConstraints(minWidth: 68),
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
+          decoration: BoxDecoration(color: const Color(0xFFF6E4D8), borderRadius: BorderRadius.circular(16)),
           child: Column(
             children: [
               const Text('本月', style: TextStyle(fontSize: 10, letterSpacing: 1.6, color: AppColors.onVariant)),
-              Text('${day.monthEnd}日', style: const TextStyle(fontFamily: AppFonts.display, fontSize: 20, color: AppColors.primary)),
+              Text('${day.monthEnd}日', style: const TextStyle(fontFamily: AppFonts.display, fontSize: 19, height: 1.15, color: AppColors.primary)),
               Text(day.weekLabel, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF8A3328))),
             ],
           ),
@@ -227,66 +247,118 @@ class _LunarBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: 72,
-          child: Stack(
-            children: [
-              Text(
-                day.lunarTitle,
-                style: const TextStyle(fontFamily: AppFonts.display, fontSize: 15.4, height: 16 / 15.4, color: AppColors.onSurface),
-              ),
-              Align(
-                alignment: Alignment.topCenter,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Text(
-                      '${day.day}',
-                      style: const TextStyle(
-                        fontFamily: AppFonts.display,
-                        fontSize: 60,
-                        height: 1,
-                        letterSpacing: -2,
-                        color: AppColors.onSurface,
-                      ),
+    final subtleText = AppColors.onVariant.withValues(alpha: 0.72);
+    return SizedBox(
+      height: 66,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(right: 12, top: 6, bottom: 5),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    day.lunarTitle,
+                    style: const TextStyle(
+                      fontFamily: AppFonts.display,
+                      fontSize: 13,
+                      height: 1.1,
+                      fontWeight: FontWeight.w400,
+                      letterSpacing: 0.6,
+                      color: AppColors.onVariant,
                     ),
-                    if (day.restMark.isNotEmpty)
-                      Positioned(
-                        top: 2,
-                        right: day.restMark.length > 1 ? -30 : -18,
-                        child: Text(
-                          day.restMark,
-                          style: const TextStyle(
-                            fontFamily: AppFonts.display,
-                            fontSize: 14,
-                            height: 1,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.primary,
-                          ),
+                  ),
+                  Text(
+                    day.pengzuGan,
+                    style: TextStyle(
+                      fontSize: 11,
+                      height: 1.1,
+                      letterSpacing: 0.4,
+                      color: subtleText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Center(
+            child: Text(
+              '${day.day}',
+              style: const TextStyle(
+                fontFamily: AppFonts.display,
+                fontSize: 64,
+                height: 1,
+                fontWeight: FontWeight.w500,
+                letterSpacing: -2,
+                color: AppColors.onSurface,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(left: 12, top: 6, bottom: 5),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  if (day.restMark.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryContainer.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        day.restMark,
+                        style: TextStyle(
+                          fontFamily: AppFonts.display,
+                          fontSize: 11,
+                          height: 1,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.primary.withValues(alpha: 0.85),
                         ),
                       ),
-                  ],
-                ),
+                    )
+                  else
+                    const SizedBox.shrink(),
+                  Text(
+                    day.pengzuZhi,
+                    style: TextStyle(
+                      fontSize: 11,
+                      height: 1.1,
+                      letterSpacing: 0.4,
+                      color: subtleText,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
-        const SizedBox(height: 6),
-        Text(day.pengzu, style: const TextStyle(fontSize: 13, color: AppColors.onVariant)),
-      ],
+        ],
+      ),
     );
   }
 }
 
 enum _TrackKind { festival, term, zodiac }
 
+String _formatCountdown(DateTime target, DateTime now) {
+  final diff = target.difference(now);
+  final totalSeconds = diff.inSeconds < 0 ? 0 : diff.inSeconds;
+  final hours = (totalSeconds ~/ 3600).toString().padLeft(2, '0');
+  final minutes = ((totalSeconds % 3600) ~/ 60).toString().padLeft(2, '0');
+  final seconds = (totalSeconds % 60).toString().padLeft(2, '0');
+  return '$hours:$minutes:$seconds';
+}
+
 class _TrackRow extends StatelessWidget {
-  const _TrackRow({required this.kind, required this.track});
+  const _TrackRow({required this.kind, required this.track, required this.now});
   final _TrackKind kind;
   final TrackInfo track;
+  final DateTime now;
 
   @override
   Widget build(BuildContext context) {
@@ -300,42 +372,202 @@ class _TrackRow extends StatelessWidget {
       _TrackKind.term => const TermIcon(),
       _TrackKind.zodiac => const ZodiacIcon(),
     };
+    final centerLabel = track.days == 1 ? _formatCountdown(track.toDate, now) : '剩 ${track.days} 天';
+    final showRest = kind == _TrackKind.festival && track.extra != null;
+
     return Container(
-      constraints: const BoxConstraints(minHeight: 32),
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      constraints: const BoxConstraints(minHeight: 54),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(color: palette.bg, borderRadius: BorderRadius.circular(14)),
       clipBehavior: Clip.hardEdge,
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Opacity(opacity: 0.62, child: icon),
+          Positioned(
+            left: 2,
+            top: 0,
+            bottom: 0,
+            child: Center(child: Opacity(opacity: 0.24, child: icon)),
+          ),
+          Positioned(
+            right: 2,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: Opacity(
+                opacity: 0.24,
+                child: Transform.flip(flipX: true, child: icon),
+              ),
+            ),
+          ),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              SizedBox(width: 72, child: Text(track.from, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: palette.from))),
+              SizedBox(
+                width: 68,
+                child: Text(
+                  track.from,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: AppFonts.display,
+                    fontSize: 16,
+                    height: 1.15,
+                    fontWeight: FontWeight.w600,
+                    color: palette.from,
+                  ),
+                ),
+              ),
               Expanded(
-                child: Row(
-                  children: [
-                    Expanded(child: Container(height: 1, color: palette.days.withValues(alpha: 0.45))),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Text('${track.days}天', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: palette.days)),
-                    ),
-                    Expanded(child: Container(height: 1, color: palette.days.withValues(alpha: 0.45))),
-                  ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        centerLabel,
+                        style: TextStyle(
+                          fontSize: 11,
+                          height: 1.1,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.4,
+                          color: palette.days,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      _AnimatedTrackProgress(progress: track.progress, color: palette.days),
+                    ],
+                  ),
                 ),
               ),
               SizedBox(
-                width: 88,
-                child: Text(
-                  '${track.to}${track.extra == null ? '' : ' ${track.extra}'}',
-                  textAlign: TextAlign.right,
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: palette.to),
+                width: 92,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      track.toMeta,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 10,
+                        height: 1.1,
+                        color: palette.from.withValues(alpha: 0.85),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      track.to,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.right,
+                      style: TextStyle(
+                        fontFamily: AppFonts.display,
+                        fontSize: 16,
+                        height: 1.15,
+                        fontWeight: FontWeight.w600,
+                        color: palette.to,
+                      ),
+                    ),
+                    if (showRest) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        track.extra!,
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 10,
+                          height: 1.1,
+                          fontWeight: FontWeight.w600,
+                          color: palette.days,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ],
           ),
         ],
       ),
+    );
+  }
+}
+
+class _AnimatedTrackProgress extends StatefulWidget {
+  const _AnimatedTrackProgress({required this.progress, required this.color});
+  final double progress;
+  final Color color;
+
+  @override
+  State<_AnimatedTrackProgress> createState() => _AnimatedTrackProgressState();
+}
+
+class _AnimatedTrackProgressState extends State<_AnimatedTrackProgress> with SingleTickerProviderStateMixin {
+  late final AnimationController shimmer;
+
+  @override
+  void initState() {
+    super.initState();
+    shimmer = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200))..repeat();
+  }
+
+  @override
+  void dispose() {
+    shimmer.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final target = widget.progress.clamp(0.06, 1.0);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: target),
+      duration: const Duration(milliseconds: 680),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, _) {
+        return SizedBox(
+          height: 6,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final fillWidth = (constraints.maxWidth * value).clamp(6.0, constraints.maxWidth);
+                return Stack(
+                  children: [
+                    Container(color: widget.color.withValues(alpha: 0.16)),
+                    SizedBox(
+                      width: fillWidth,
+                      height: 6,
+                      child: AnimatedBuilder(
+                        animation: shimmer,
+                        builder: (context, _) {
+                          final slide = shimmer.value * 2.4 - 0.7;
+                          return DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(999),
+                              gradient: LinearGradient(
+                                begin: Alignment(slide - 0.5, 0),
+                                end: Alignment(slide + 0.5, 0),
+                                colors: [
+                                  widget.color.withValues(alpha: 0.72),
+                                  widget.color.withValues(alpha: 0.96),
+                                  Colors.white.withValues(alpha: 0.55),
+                                  widget.color.withValues(alpha: 0.82),
+                                ],
+                                stops: const [0.0, 0.35, 0.55, 1.0],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -530,13 +762,14 @@ class _AddTodoDialog extends StatefulWidget {
 class _AddTodoDialogState extends State<_AddTodoDialog> {
   final controller = TextEditingController();
   late DateTime dueDate;
+  String? errorText;
 
   DateTime get today => dateOnly(DateTime.now());
 
   @override
   void initState() {
     super.initState();
-    dueDate = today;
+    dueDate = minAllowedDueDate();
   }
 
   @override
@@ -545,10 +778,19 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
     super.dispose();
   }
 
+  void _updateDueDate(DateTime next) {
+    final minTime = minAllowedDueDate();
+    setState(() {
+      dueDate = next;
+      errorText = next.isBefore(minTime) ? '时间需晚于当前时间至少 3 分钟' : null;
+    });
+  }
+
   Future<void> pickDate() async {
+    final initial = dateOnly(dueDate).isBefore(today) ? today : dateOnly(dueDate);
     final picked = await showDatePicker(
       context: context,
-      initialDate: dueDate.isBefore(today) ? today : dueDate,
+      initialDate: initial,
       firstDate: today,
       lastDate: DateTime(today.year + 10, 12, 31),
       helpText: '选择日期',
@@ -556,15 +798,25 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
       confirmText: '确定',
     );
     if (picked == null || !mounted) return;
-    final next = dateOnly(picked);
-    if (next.isBefore(today)) return;
-    setState(() => dueDate = next);
+    _updateDueDate(DateTime(picked.year, picked.month, picked.day, dueDate.hour, dueDate.minute, dueDate.second));
+  }
+
+  Future<void> pickTime() async {
+    final picked = await showDialog<({int hour, int minute, int second})>(
+      context: context,
+      builder: (context) => _HmsPickerDialog(hour: dueDate.hour, minute: dueDate.minute, second: dueDate.second),
+    );
+    if (picked == null || !mounted) return;
+    _updateDueDate(DateTime(dueDate.year, dueDate.month, dueDate.day, picked.hour, picked.minute, picked.second));
   }
 
   void submit() {
     final text = controller.text.trim();
     if (text.isEmpty) return;
-    if (dueDate.isBefore(today)) return;
+    if (dueDate.isBefore(minAllowedDueDate())) {
+      setState(() => errorText = '时间需晚于当前时间至少 3 分钟');
+      return;
+    }
     Navigator.pop(context, (text: text, dueDate: dueDate));
   }
 
@@ -576,6 +828,7 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
       title: const Text('记下今天要做的事', style: TextStyle(fontFamily: AppFonts.display, fontSize: 24, color: AppColors.onSurface)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           TextField(
             controller: controller,
@@ -591,29 +844,14 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
             onSubmitted: (_) => submit(),
           ),
           const SizedBox(height: 12),
-          Material(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: pickDate,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.outline),
-                ),
-                child: Row(
-                  children: [
-                    const Text('日期', style: TextStyle(fontSize: 14, color: AppColors.onVariant)),
-                    const Spacer(),
-                    Text(formatDueDate(dueDate), style: const TextStyle(fontSize: 14, color: AppColors.onSurface)),
-                  ],
-                ),
-              ),
+          _PickerTile(label: '日期', value: formatDateOnly(dueDate), onTap: pickDate),
+          const SizedBox(height: 8),
+          _PickerTile(label: '时间', value: formatTimeHms(dueDate), onTap: pickTime),
+          if (errorText != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8, left: 2),
+              child: Text(errorText!, style: const TextStyle(fontSize: 12, color: Color(0xFFB42318))),
             ),
-          ),
         ],
       ),
       actions: [
@@ -622,6 +860,131 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
           onPressed: submit,
           style: FilledButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: AppColors.onPrimary),
           child: const Text('加入'),
+        ),
+      ],
+    );
+  }
+}
+
+class _PickerTile extends StatelessWidget {
+  const _PickerTile({required this.label, required this.value, required this.onTap});
+  final String label;
+  final String value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.outline),
+          ),
+          child: Row(
+            children: [
+              Text(label, style: const TextStyle(fontSize: 14, color: AppColors.onVariant)),
+              const Spacer(),
+              Text(value, style: const TextStyle(fontSize: 14, color: AppColors.onSurface)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HmsPickerDialog extends StatefulWidget {
+  const _HmsPickerDialog({required this.hour, required this.minute, required this.second});
+  final int hour;
+  final int minute;
+  final int second;
+
+  @override
+  State<_HmsPickerDialog> createState() => _HmsPickerDialogState();
+}
+
+class _HmsPickerDialogState extends State<_HmsPickerDialog> {
+  late int hour;
+  late int minute;
+  late int second;
+  late final FixedExtentScrollController hourController;
+  late final FixedExtentScrollController minuteController;
+  late final FixedExtentScrollController secondController;
+
+  @override
+  void initState() {
+    super.initState();
+    hour = widget.hour;
+    minute = widget.minute;
+    second = widget.second;
+    hourController = FixedExtentScrollController(initialItem: hour);
+    minuteController = FixedExtentScrollController(initialItem: minute);
+    secondController = FixedExtentScrollController(initialItem: second);
+  }
+
+  @override
+  void dispose() {
+    hourController.dispose();
+    minuteController.dispose();
+    secondController.dispose();
+    super.dispose();
+  }
+
+  Widget _wheel({
+    required FixedExtentScrollController controller,
+    required int count,
+    required String suffix,
+    required ValueChanged<int> onChanged,
+  }) {
+    return Expanded(
+      child: CupertinoPicker(
+        scrollController: controller,
+        itemExtent: 36,
+        looping: true,
+        onSelectedItemChanged: onChanged,
+        children: [
+          for (var i = 0; i < count; i += 1)
+            Center(
+              child: Text(
+                '${i.toString().padLeft(2, '0')}$suffix',
+                style: const TextStyle(fontSize: 16, color: AppColors.onSurface),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.surfaceLow,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      title: const Text('选择时间', style: TextStyle(fontFamily: AppFonts.display, fontSize: 22, color: AppColors.onSurface)),
+      content: SizedBox(
+        width: 240,
+        height: 168,
+        child: Row(
+          children: [
+            _wheel(controller: hourController, count: 24, suffix: '时', onChanged: (v) => hour = v),
+            _wheel(controller: minuteController, count: 60, suffix: '分', onChanged: (v) => minute = v),
+            _wheel(controller: secondController, count: 60, suffix: '秒', onChanged: (v) => second = v),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('取消')),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, (hour: hour, minute: minute, second: second)),
+          style: FilledButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: AppColors.onPrimary),
+          child: const Text('确定'),
         ),
       ],
     );

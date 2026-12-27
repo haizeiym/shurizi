@@ -52,6 +52,24 @@ int _daysBetween(DateTime from, Solar to) {
   return end.difference(start).inDays;
 }
 
+int _daysBetweenSolar(Solar from, Solar to) {
+  final start = DateTime.utc(from.getYear(), from.getMonth(), from.getDay());
+  final end = DateTime.utc(to.getYear(), to.getMonth(), to.getDay());
+  return end.difference(start).inDays;
+}
+
+double _calcProgress(int totalDays, int remainingDays) {
+  if (totalDays <= 0) return 1.0;
+  final elapsed = (totalDays - remainingDays).clamp(0, totalDays);
+  return (elapsed / totalDays).clamp(0.0, 1.0);
+}
+
+DateTime _solarToDate(Solar solar) => DateTime(solar.getYear(), solar.getMonth(), solar.getDay());
+
+String _formatToMeta(Solar solar) {
+  return '周${solar.getWeekInChinese()} ${solar.getMonth()}/${solar.getDay()}';
+}
+
 Solar? _findTerm(int year, String name) {
   for (var month = 1; month <= 12; month += 1) {
     for (var day = 1; day <= 31; day += 1) {
@@ -106,6 +124,8 @@ TrackInfo _festivalTrack(DateTime today) {
     }
   }
   final rest = _restDaysOf(next.solar);
+  final days = _daysBetween(today, next.solar).clamp(0, 9999).toInt();
+  final total = _daysBetweenSolar(prev.solar, next.solar);
   final from = prev.solar.toYmd() == todaySolar.toYmd()
       ? prev.name
       : prev.name == next.name
@@ -114,7 +134,10 @@ TrackInfo _festivalTrack(DateTime today) {
   return TrackInfo(
     from: from,
     to: next.name,
-    days: _daysBetween(today, next.solar).clamp(0, 9999).toInt(),
+    days: days,
+    progress: _calcProgress(total, days),
+    toDate: _solarToDate(next.solar),
+    toMeta: _formatToMeta(next.solar),
     extra: rest > 0 ? '休$rest天' : null,
   );
 }
@@ -123,10 +146,15 @@ TrackInfo _termTrack(DateTime today) {
   final lunar = Solar.fromDate(today).getLunar();
   final prev = lunar.getPrevJieQi(true);
   final next = lunar.getNextJieQi(true);
+  final days = _daysBetween(today, next.getSolar()).clamp(0, 9999).toInt();
+  final total = _daysBetweenSolar(prev.getSolar(), next.getSolar());
   return TrackInfo(
     from: prev.getName(),
     to: next.getName(),
-    days: _daysBetween(today, next.getSolar()).clamp(0, 9999).toInt(),
+    days: days,
+    progress: _calcProgress(total, days),
+    toDate: _solarToDate(next.getSolar()),
+    toMeta: _formatToMeta(next.getSolar()),
   );
 }
 
@@ -142,12 +170,21 @@ TrackInfo _zodiacTrack(DateTime today) {
       next = i + 1 < _zodiacBounds.length ? _zodiacBounds[i + 1] : const _ZodiacBound('水瓶座', 1, 20);
     }
   }
+  final isEarlyCapricorn = current.month == 1 && current.day == 1;
+  final prevSolar = isEarlyCapricorn
+      ? Solar.fromYmd(today.year - 1, 12, 22)
+      : Solar.fromYmd(today.year, current.month, current.day);
   final nextYear = next.month == 1 && month == 12 ? today.year + 1 : today.year;
   final nextSolar = Solar.fromYmd(nextYear, next.month, next.day);
+  final days = _daysBetween(today, nextSolar).clamp(0, 9999).toInt();
+  final total = _daysBetweenSolar(prevSolar, nextSolar);
   return TrackInfo(
     from: current.name,
     to: next.name,
-    days: _daysBetween(today, nextSolar).clamp(0, 9999).toInt(),
+    days: days,
+    progress: _calcProgress(total, days),
+    toDate: _solarToDate(nextSolar),
+    toMeta: _formatToMeta(nextSolar),
   );
 }
 
@@ -164,6 +201,8 @@ DayInfo buildDayInfo([DateTime? today]) {
   final solar = Solar.fromDate(date);
   final lunar = solar.getLunar();
   final animal = lunar.getYearShengXiao();
+  final pengzuGan = _shortPengzu(lunar.getPengZuGan());
+  final pengzuZhi = _shortPengzu(lunar.getPengZuZhi());
   return DayInfo(
     year: solar.getYear(),
     month: solar.getMonth(),
@@ -177,7 +216,9 @@ DayInfo buildDayInfo([DateTime? today]) {
         '黄帝 ${lunar.getYear() + 2697}年 · ${lunar.getYearInGanZhi()}年 ${lunar.getMonthInGanZhi()}月 ${lunar.getDayInGanZhi()}日',
     lunarTitle: '${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}',
     restMark: _restMarkOf(date),
-    pengzu: '${_shortPengzu(lunar.getPengZuGan())} · ${_shortPengzu(lunar.getPengZuZhi())}',
+    pengzu: '$pengzuGan · $pengzuZhi',
+    pengzuGan: pengzuGan,
+    pengzuZhi: pengzuZhi,
     festival: _festivalTrack(date),
     term: _termTrack(date),
     zodiac: _zodiacTrack(date),

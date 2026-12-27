@@ -12,7 +12,7 @@ class Todo {
         'id': id,
         'text': text,
         'done': done,
-        if (dueDate != null) 'dueDate': _ymd(dueDate!),
+        if (dueDate != null) 'dueDate': _ymdhms(dueDate!),
       };
 
   static Todo? fromJson(Object? raw) {
@@ -20,30 +20,46 @@ class Todo {
     final id = raw['id'];
     final text = raw['text'];
     if (id is! String || text is! String) return null;
-    return Todo(id: id, text: text, done: raw['done'] == true, dueDate: _parseYmd(raw['dueDate']));
+    return Todo(id: id, text: text, done: raw['done'] == true, dueDate: _parseDueDate(raw['dueDate']));
   }
 }
 
-String _ymd(DateTime date) {
-  final month = date.month.toString().padLeft(2, '0');
-  final day = date.day.toString().padLeft(2, '0');
-  return '${date.year}-$month-$day';
+String _pad2(int value) => value.toString().padLeft(2, '0');
+
+String _ymdhms(DateTime date) {
+  return '${date.year}-${_pad2(date.month)}-${_pad2(date.day)} '
+      '${_pad2(date.hour)}:${_pad2(date.minute)}:${_pad2(date.second)}';
 }
 
-DateTime? _parseYmd(Object? raw) {
+DateTime? _parseDueDate(Object? raw) {
   if (raw is! String || raw.isEmpty) return null;
-  final parts = raw.split('-');
-  if (parts.length != 3) return null;
-  final year = int.tryParse(parts[0]);
-  final month = int.tryParse(parts[1]);
-  final day = int.tryParse(parts[2]);
+  final segments = raw.trim().split(RegExp(r'[ T]'));
+  final dateParts = segments[0].split('-');
+  if (dateParts.length != 3) return null;
+  final year = int.tryParse(dateParts[0]);
+  final month = int.tryParse(dateParts[1]);
+  final day = int.tryParse(dateParts[2]);
   if (year == null || month == null || day == null) return null;
-  return DateTime(year, month, day);
+  if (segments.length < 2) return DateTime(year, month, day);
+  final timeParts = segments[1].split(':');
+  final hour = timeParts.isNotEmpty ? int.tryParse(timeParts[0]) ?? 0 : 0;
+  final minute = timeParts.length > 1 ? int.tryParse(timeParts[1]) ?? 0 : 0;
+  final second = timeParts.length > 2 ? int.tryParse(timeParts[2]) ?? 0 : 0;
+  return DateTime(year, month, day, hour, minute, second);
 }
 
 DateTime dateOnly(DateTime value) => DateTime(value.year, value.month, value.day);
 
-String formatDueDate(DateTime date) => '${date.year}年${date.month}月${date.day}日';
+DateTime minAllowedDueDate([DateTime? now]) {
+  final target = (now ?? DateTime.now()).add(const Duration(minutes: 3));
+  return DateTime(target.year, target.month, target.day, target.hour, target.minute, target.second);
+}
+
+String formatDateOnly(DateTime date) => '${date.year}年${date.month}月${date.day}日';
+
+String formatTimeHms(DateTime date) => '${_pad2(date.hour)}:${_pad2(date.minute)}:${_pad2(date.second)}';
+
+String formatDueDate(DateTime date) => '${formatDateOnly(date)} ${formatTimeHms(date)}';
 
 class Quote {
   const Quote({required this.schoolName, required this.text, required this.cite});
@@ -54,11 +70,22 @@ class Quote {
 }
 
 class TrackInfo {
-  const TrackInfo({required this.from, required this.to, required this.days, this.extra});
+  const TrackInfo({
+    required this.from,
+    required this.to,
+    required this.days,
+    required this.progress,
+    required this.toDate,
+    required this.toMeta,
+    this.extra,
+  });
 
   final String from;
   final String to;
   final int days;
+  final double progress;
+  final DateTime toDate;
+  final String toMeta;
   final String? extra;
 }
 
@@ -76,6 +103,8 @@ class DayInfo {
     required this.lunarTitle,
     required this.restMark,
     required this.pengzu,
+    required this.pengzuGan,
+    required this.pengzuZhi,
     required this.festival,
     required this.term,
     required this.zodiac,
@@ -93,6 +122,8 @@ class DayInfo {
   final String lunarTitle;
   final String restMark;
   final String pengzu;
+  final String pengzuGan;
+  final String pengzuZhi;
   final TrackInfo festival;
   final TrackInfo term;
   final TrackInfo zodiac;
