@@ -1,0 +1,13 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "数日子 (Chrome 调试)",
+      "request": "launch",
+      "type": "dart",
+      "cwd": "flutter",
+      "program": "lib/main.dart",
+      "deviceId": "chrome"
+    }
+  ]
+}

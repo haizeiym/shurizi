@@ -1,4 +1,6 @@
-import 'package:flutter_localizations/flutter_localizations.dart' hide GlobalMaterialLocalizations;
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:material_ui/material_ui.dart';
 
 import 'home_screen.dart';
@@ -16,7 +18,7 @@ class ShuriziApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: '数日子',
-      debugShowCheckedModeBanner: false,
+      debugShowCheckedModeBanner: true,
       theme: buildTheme(),
       locale: const Locale('zh', 'CN'),
       supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
@@ -26,6 +28,8 @@ class ShuriziApp extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       home: const HomeScreen(),
+      themeMode: .system,
+      debugShowMaterialGrid: false,
     );
   }
 }

@@ -74,7 +74,7 @@ packages:
     source: hosted
     version: "3.0.8"
   cupertino_ui:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: cupertino_ui
       sha256: "97e193a476a8aae209594f9378dfffe4912ab9a4fe9616a8caacdcb788a8133f"
@@ -217,10 +217,10 @@ packages:
     dependency: "direct main"
     description:
       name: lunar
-      sha256: "63f739b38d3a574c3798390e35f9f78aabb4cc75610b6b1239e7017ec479a1c1"
+      sha256: fee728e4c2d0edb2a61499311ca7818ea1b1f8aca335b58dbe5e37b859fb4c10
       url: "https://pub.dev"
     source: hosted
-    version: "1.8.0"
+    version: "1.8.1"
   matcher:
     dependency: transitive
     description:
