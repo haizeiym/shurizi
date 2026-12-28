@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import 'home_screen.dart';
 import 'notifications.dart';
+import 'rive_assets.dart';
 import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await initRive();
   await initNotifications();
   runApp(const ShuriziApp());
 }

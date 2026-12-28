@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'calendar.dart';
 import 'notifications.dart';
 import 'quotes.dart';
+import 'rive_assets.dart';
 import 'storage.dart';
 import 'theme.dart';
 import 'track_icons.dart';
@@ -28,6 +29,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Timer? countdownTimer;
   Timer? midnightTimer;
   List<Todo> todos = [];
+  List<Quote> customQuotes = [];
+  String quoteSourceUrl = '';
   bool ready = false;
   int surpriseIndex = 0;
 
@@ -39,19 +42,25 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     day = buildDayInfo(now);
-    quote = quoteOfDay(now);
+    quote = quoteOfDay(now, customQuotes);
     fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 320))..forward();
     _syncCountdownTimer();
     _scheduleMidnightRefresh();
-    loadTodos().then((items) {
+    Future.wait([loadTodos(), loadCustomQuotes(), loadQuoteUrl()]).then((results) {
       if (!mounted) return;
+      final items = results[0] as List<Todo>;
+      final savedQuotes = results[1] as List<Quote>;
+      final savedUrl = results[2] as String;
       setState(() {
         todos = items;
+        customQuotes = savedQuotes;
+        quoteSourceUrl = savedUrl;
+        quote = quoteOfDay(now, savedQuotes);
         ready = true;
       });
       syncTodoNotifications(items);
     }).catchError((Object err, StackTrace stack) {
-      debugPrint('加载待办失败: $err\n$stack');
+      debugPrint('加载本地数据失败: $err\n$stack');
       if (!mounted) return;
       setState(() => ready = true);
     });
@@ -87,7 +96,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     setState(() {
       now = current;
       day = buildDayInfo(current);
-      quote = quoteOfDay(current);
+      quote = quoteOfDay(current, customQuotes);
     });
     _syncCountdownTimer();
     _scheduleMidnightRefresh();
@@ -174,6 +183,24 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     ];
   }
 
+  Future<void> openQuoteManager() async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => _QuoteManagerDialog(
+        initialUrl: quoteSourceUrl,
+        initialQuotes: customQuotes,
+        onChanged: (nextUrl, nextQuotes) {
+          if (!mounted) return;
+          setState(() {
+            quoteSourceUrl = nextUrl;
+            customQuotes = nextQuotes;
+            quote = quoteOfDay(now, nextQuotes);
+          });
+        },
+      ),
+    );
+  }
+
   Future<void> openSurprise() async {
     final page = surprisePages[surpriseIndex];
     await showDialog<void>(
@@ -220,7 +247,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                             );
                           },
                           child: showQuote
-                              ? _QuotePanel(key: const ValueKey('quote'), quote: quote, onAdd: addTodo)
+                              ? _QuotePanel(
+                                  key: const ValueKey('quote'),
+                                  quote: quote,
+                                  onAdd: addTodo,
+                                  onTripleTap: openQuoteManager,
+                                )
                               : _TodoPanel(key: const ValueKey('todo'), todos: todos, onAdd: addTodo, onToggle: toggleTodo),
                         ),
                     ],
@@ -442,8 +474,19 @@ class _TrackRow extends StatelessWidget {
     final fadedFromAccent = Color.lerp(fromTheme.accent, AppColors.onVariant, 0.38)!;
     final activeInk = Color.lerp(fadedFromInk, toTheme.ink, track.progress)!;
 
-    final leftIcon = TrackNodeIcon(name: track.from, color: fadedFromInk);
-    final rightIcon = TrackNodeIcon(name: track.to, color: toTheme.accent);
+    final category = switch (kind) {
+      _TrackKind.festival => RiveTrackCategory.festival,
+      _TrackKind.term => RiveTrackCategory.term,
+      _TrackKind.zodiac => RiveTrackCategory.zodiac,
+    };
+    final leftIcon = RiveAnimationSlot(
+      spec: riveSpecForTrackNode(category, track.from),
+      fallback: TrackNodeIcon(name: track.from, color: fadedFromInk, subtle: true),
+    );
+    final rightIcon = RiveAnimationSlot(
+      spec: riveSpecForTrackNode(category, track.to),
+      fallback: TrackNodeIcon(name: track.to, color: toTheme.accent),
+    );
     final centerLabel = track.days == 1 ? _formatCountdown(track.toDate, now) : '剩 ${track.days} 天';
     final showFromRest = kind == _TrackKind.festival && track.fromExtra != null;
     final showToRest = kind == _TrackKind.festival && track.extra != null;
@@ -751,16 +794,19 @@ class _WalkingTrackProgressState extends State<_WalkingTrackProgress> with Singl
                     top: barTop - walkerHeight + 2,
                     width: walkerWidth,
                     height: walkerHeight,
-                    child: AnimatedBuilder(
-                      animation: walk,
-                      builder: (context, _) {
-                        return CustomPaint(
-                          painter: _WalkerPainter(
-                            phase: walk.value * math.pi * 2,
-                            color: widget.walkerColor,
-                          ),
-                        );
-                      },
+                    child: RiveAnimationSlot(
+                      spec: walkerRiveSpec,
+                      fallback: AnimatedBuilder(
+                        animation: walk,
+                        builder: (context, _) {
+                          return CustomPaint(
+                            painter: _WalkerPainter(
+                              phase: walk.value * math.pi * 2,
+                              color: widget.walkerColor,
+                            ),
+                          );
+                        },
+                      ),
                     ),
                   ),
                 ],
@@ -927,71 +973,342 @@ class _TodoPanel extends StatelessWidget {
   }
 }
 
-class _QuotePanel extends StatelessWidget {
-  const _QuotePanel({super.key, required this.quote, required this.onAdd});
+class _QuotePanel extends StatefulWidget {
+  const _QuotePanel({
+    super.key,
+    required this.quote,
+    required this.onAdd,
+    required this.onTripleTap,
+  });
   final Quote quote;
   final VoidCallback onAdd;
+  final VoidCallback onTripleTap;
+
+  @override
+  State<_QuotePanel> createState() => _QuotePanelState();
+}
+
+class _QuotePanelState extends State<_QuotePanel> {
+  int _tapCount = 0;
+  DateTime? _lastTapAt;
+
+  void _handleTap() {
+    final now = DateTime.now();
+    if (_lastTapAt != null && now.difference(_lastTapAt!) <= const Duration(milliseconds: 800)) {
+      _tapCount += 1;
+    } else {
+      _tapCount = 1;
+    }
+    _lastTapAt = now;
+    if (_tapCount >= 3) {
+      _tapCount = 0;
+      _lastTapAt = null;
+      widget.onTripleTap();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(top: 14),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: AppColors.surfaceLow, borderRadius: BorderRadius.circular(28)),
-      child: Column(
-        children: [
-          SizedBox(
-            height: 40,
-            child: Stack(
-              alignment: Alignment.centerLeft,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 48),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        quote.cite,
-                        style: const TextStyle(
-                          fontFamily: AppFonts.display,
-                          fontSize: 22,
-                          height: 1,
-                          letterSpacing: 1.6,
-                          color: Color(0xFF3B241C),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        height: 18,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: BorderRadius.circular(999)),
-                        child: Text(
-                          quote.schoolName,
-                          style: const TextStyle(
-                            fontFamily: AppFonts.display,
-                            fontSize: 11,
-                            height: 1,
-                            letterSpacing: 1.4,
-                            color: AppColors.primary,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _handleTap,
+      child: Container(
+        margin: const EdgeInsets.only(top: 14),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: AppColors.surfaceLow, borderRadius: BorderRadius.circular(28)),
+        child: Column(
+          children: [
+            SizedBox(
+              height: 40,
+              child: Stack(
+                alignment: Alignment.centerLeft,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 48),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            widget.quote.cite,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontFamily: AppFonts.display,
+                              fontSize: 22,
+                              height: 1,
+                              letterSpacing: 1.6,
+                              color: Color(0xFF3B241C),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 8),
+                        Container(
+                          height: 18,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: BorderRadius.circular(999)),
+                          child: Text(
+                            widget.quote.schoolName,
+                            style: const TextStyle(
+                              fontFamily: AppFonts.display,
+                              fontSize: 11,
+                              height: 1,
+                              letterSpacing: 1.4,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Align(alignment: Alignment.centerRight, child: _AddButton(onAdd: widget.onAdd)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              widget.quote.text,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontFamily: AppFonts.display, fontSize: 24, height: 37 / 24, color: Color(0xFF2A1B14)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuoteManagerDialog extends StatefulWidget {
+  const _QuoteManagerDialog({
+    required this.initialUrl,
+    required this.initialQuotes,
+    required this.onChanged,
+  });
+
+  final String initialUrl;
+  final List<Quote> initialQuotes;
+  final void Function(String url, List<Quote> quotes) onChanged;
+
+  @override
+  State<_QuoteManagerDialog> createState() => _QuoteManagerDialogState();
+}
+
+class _QuoteManagerDialogState extends State<_QuoteManagerDialog> {
+  late final TextEditingController urlController;
+  late List<Quote> items;
+  bool loading = false;
+  String? statusText;
+  bool isError = false;
+
+  @override
+  void initState() {
+    super.initState();
+    urlController = TextEditingController(text: widget.initialUrl);
+    items = List<Quote>.from(widget.initialQuotes);
+  }
+
+  @override
+  void dispose() {
+    urlController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _download() async {
+    final url = urlController.text.trim();
+    if (url.isEmpty) {
+      setState(() {
+        statusText = '请先输入外部语录链接地址';
+        isError = true;
+      });
+      return;
+    }
+    setState(() {
+      loading = true;
+      statusText = null;
+      isError = false;
+    });
+    try {
+      await saveQuoteUrl(url);
+      final fetched = await fetchQuotesFromUrl(url);
+      final existingTexts = items.map((e) => e.text).toSet();
+      final added = fetched.where((e) => !existingTexts.contains(e.text)).toList();
+      final next = [...added, ...items];
+      await saveCustomQuotes(next);
+      if (!mounted) return;
+      setState(() {
+        items = next;
+        loading = false;
+        statusText = added.isEmpty
+            ? '链接中的 ${fetched.length} 条语录均已存在'
+            : '已下载并保存 ${added.length} 条新语录（共 ${next.length} 条）';
+        isError = false;
+      });
+      widget.onChanged(url, next);
+    } catch (err) {
+      if (!mounted) return;
+      setState(() {
+        loading = false;
+        statusText = err.toString().replaceFirst('Exception: ', '').replaceFirst('FormatException: ', '');
+        isError = true;
+      });
+    }
+  }
+
+  Future<void> _deleteAt(int index) async {
+    final next = List<Quote>.from(items)..removeAt(index);
+    await saveCustomQuotes(next);
+    if (!mounted) return;
+    setState(() {
+      items = next;
+      statusText = '已删除该条语录';
+      isError = false;
+    });
+    widget.onChanged(urlController.text.trim(), next);
+  }
+
+  Future<void> _clearAll() async {
+    await saveCustomQuotes(const []);
+    if (!mounted) return;
+    setState(() {
+      items = [];
+      statusText = '已清空所有外部语录';
+      isError = false;
+    });
+    widget.onChanged(urlController.text.trim(), const []);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.surfaceLow,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      title: const Text('外部语录管理', style: TextStyle(fontFamily: AppFonts.display, fontSize: 22, color: AppColors.onSurface)),
+      content: SizedBox(
+        width: 320,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: urlController,
+              keyboardType: TextInputType.url,
+              decoration: InputDecoration(
+                hintText: 'https://example.com/quotes.json',
+                filled: true,
+                fillColor: AppColors.surface,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: AppColors.outline),
+                ),
+              ),
+              onSubmitted: (_) => loading ? null : _download(),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    onPressed: loading ? null : _download,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: AppColors.onPrimary,
+                    ),
+                    child: Text(loading ? '下载中...' : '下载并保存'),
                   ),
                 ),
-                Align(alignment: Alignment.centerRight, child: _AddButton(onAdd: onAdd)),
+                if (items.isNotEmpty) ...[
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: loading ? null : _clearAll,
+                    child: const Text('清空'),
+                  ),
+                ],
               ],
             ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            quote.text,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontFamily: AppFonts.display, fontSize: 24, height: 37 / 24, color: Color(0xFF2A1B14)),
-          ),
-        ],
+            if (statusText != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  statusText!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: isError ? const Color(0xFFB42318) : const Color(0xFF2F6B3A),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 12),
+            Text(
+              '已保存外部语录（${items.length}）',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.onVariant),
+            ),
+            const SizedBox(height: 6),
+            if (items.isEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text(
+                  '暂无外部语录。支持 JSON（对象数组或字符串数组）及纯文本 / Markdown 链接。',
+                  style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.onVariant),
+                ),
+              )
+            else
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 220),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: items.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 6),
+                  itemBuilder: (context, index) {
+                    final item = items[index];
+                    return Container(
+                      padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.text,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 13, color: AppColors.onSurface),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${item.cite} · ${item.schoolName}',
+                                  style: const TextStyle(fontSize: 11, color: AppColors.onVariant),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => _deleteAt(index),
+                            icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.onVariant),
+                            tooltip: '删除',
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
       ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('关闭')),
+      ],
     );
   }
 }

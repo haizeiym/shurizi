@@ -62,11 +62,46 @@ String formatTimeHms(DateTime date) => '${_pad2(date.hour)}:${_pad2(date.minute)
 String formatDueDate(DateTime date) => '${formatDateOnly(date)} ${formatTimeHms(date)}';
 
 class Quote {
-  const Quote({required this.schoolName, required this.text, required this.cite});
+  const Quote({
+    required this.schoolName,
+    required this.text,
+    required this.cite,
+    this.id,
+    this.sourceUrl,
+  });
 
   final String schoolName;
   final String text;
   final String cite;
+  final String? id;
+  final String? sourceUrl;
+
+  Map<String, Object> toJson() => {
+        'schoolName': schoolName,
+        'text': text,
+        'cite': cite,
+        'id': ?id,
+        'sourceUrl': ?sourceUrl,
+      };
+
+  static Quote? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final text = raw['text'];
+    if (text is! String || text.trim().isEmpty) return null;
+    final schoolName = raw['schoolName'] is String && (raw['schoolName'] as String).trim().isNotEmpty
+        ? (raw['schoolName'] as String).trim()
+        : '外链';
+    final cite = raw['cite'] is String && (raw['cite'] as String).trim().isNotEmpty
+        ? (raw['cite'] as String).trim()
+        : '外部语录';
+    return Quote(
+      id: raw['id'] is String ? raw['id'] as String : null,
+      sourceUrl: raw['sourceUrl'] is String ? raw['sourceUrl'] as String : null,
+      schoolName: schoolName,
+      text: text.trim(),
+      cite: cite,
+    );
+  }
 }
 
 class TrackInfo {
