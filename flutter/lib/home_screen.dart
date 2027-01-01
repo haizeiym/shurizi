@@ -396,6 +396,12 @@ class _MonthCalendarDialog extends StatefulWidget {
 
 class _MonthCalendarDialogState extends State<_MonthCalendarDialog> {
   static const _weekHeaders = ['一', '二', '三', '四', '五', '六', '日'];
+  static const _rowHeight = 52.0;
+  static const _rowGap = 5.0;
+
+  final Map<String, List<MonthDayCell>> _monthCache = {};
+  final Map<String, DayDetail> _detailCache = {};
+
   late int displayYear;
   late int displayMonth;
   int slideDirection = 0;
@@ -408,10 +414,22 @@ class _MonthCalendarDialogState extends State<_MonthCalendarDialog> {
     super.initState();
     displayYear = widget.year;
     displayMonth = widget.month;
+    _getMonthDays(displayYear, displayMonth);
+  }
+
+  List<MonthDayCell> _getMonthDays(int year, int month) {
+    final key = '$year-$month';
+    return _monthCache.putIfAbsent(key, () => buildMonthDays(year, month, widget.today));
+  }
+
+  DayDetail _getDayDetail(DateTime date) {
+    final key = '${date.year}-${date.month}-${date.day}';
+    return _detailCache.putIfAbsent(key, () => buildDayDetail(date));
   }
 
   void _shiftMonth(int delta) {
     final next = DateTime(displayYear, displayMonth + delta, 1);
+    _getMonthDays(next.year, next.month);
     setState(() {
       slideDirection = delta;
       displayYear = next.year;
@@ -422,324 +440,375 @@ class _MonthCalendarDialogState extends State<_MonthCalendarDialog> {
 
   void _backToToday() {
     final dir = DateTime(widget.today.year, widget.today.month).compareTo(DateTime(displayYear, displayMonth));
+    final todayDate = DateTime(widget.today.year, widget.today.month, widget.today.day);
+    _getMonthDays(widget.today.year, widget.today.month);
+    _getDayDetail(todayDate);
     setState(() {
       slideDirection = dir;
       displayYear = widget.today.year;
       displayMonth = widget.today.month;
-      selectedDate = DateTime(widget.today.year, widget.today.month, widget.today.day);
+      selectedDate = todayDate;
     });
   }
 
   void _selectDay(int day) {
     final target = DateTime(displayYear, displayMonth, day);
+    final isSame = selectedDate != null &&
+        selectedDate!.year == target.year &&
+        selectedDate!.month == target.month &&
+        selectedDate!.day == target.day;
+    if (!isSame) _getDayDetail(target);
     setState(() {
-      if (selectedDate != null &&
-          selectedDate!.year == target.year &&
-          selectedDate!.month == target.month &&
-          selectedDate!.day == target.day) {
-        selectedDate = null;
-      } else {
-        selectedDate = target;
-      }
+      selectedDate = isSame ? null : target;
     });
+  }
+
+  Widget _buildCalendarGrid(List<MonthDayCell> days) {
+    final leadingBlanks = days.isEmpty ? 0 : days.first.weekday - 1;
+    final rowCount = (leadingBlanks + days.length + 6) ~/ 7;
+
+    return RepaintBoundary(
+      key: ValueKey('$displayYear-$displayMonth'),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var row = 0; row < rowCount; row += 1) ...[
+            if (row > 0) const SizedBox(height: _rowGap),
+            SizedBox(
+              height: _rowHeight,
+              child: Row(
+                children: [
+                  for (var col = 0; col < 7; col += 1) ...[
+                    if (col > 0) const SizedBox(width: 4),
+                    Expanded(
+                      child: _buildDayCell(days, row * 7 + col - leadingBlanks),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDayCell(List<MonthDayCell> days, int dayIndex) {
+    if (dayIndex < 0 || dayIndex >= days.length) {
+      return const SizedBox.shrink();
+    }
+    final cell = days[dayIndex];
+    final isWeekend = cell.weekday >= 6;
+    final isSelected = selectedDate != null &&
+        selectedDate!.year == displayYear &&
+        selectedDate!.month == displayMonth &&
+        selectedDate!.day == cell.day;
+    final subText = cell.festival ?? cell.term ?? cell.lunarLabel;
+    final subColor = cell.isToday
+        ? AppColors.onPrimary.withValues(alpha: 0.9)
+        : cell.festival != null
+            ? const Color(0xFFB42318)
+            : cell.term != null
+                ? const Color(0xFF2F6B3A)
+                : AppColors.onVariant.withValues(alpha: 0.78);
+
+    final cellBg = cell.isToday
+        ? AppColors.primary
+        : isSelected
+            ? AppColors.primaryContainer.withValues(alpha: 0.75)
+            : cell.restMark == '休'
+                ? const Color(0xFFF9EAE4)
+                : cell.restMark == '调休'
+                    ? const Color(0xFFF3EBDD)
+                    : AppColors.surface.withValues(alpha: 0.55);
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => _selectDay(cell.day),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+          decoration: BoxDecoration(
+            color: cellBg,
+            borderRadius: BorderRadius.circular(10),
+            border: cell.isToday
+                ? (isSelected ? Border.all(color: AppColors.onPrimaryContainer, width: 1.4) : null)
+                : Border.all(
+                    color: isSelected
+                        ? AppColors.primary
+                        : cell.festival != null
+                            ? AppColors.primary.withValues(alpha: 0.25)
+                            : AppColors.outline.withValues(alpha: 0.35),
+                    width: isSelected ? 1.4 : 0.8,
+                  ),
+            boxShadow: cell.isToday
+                ? [
+                    BoxShadow(
+                      color: AppColors.primary.withValues(alpha: 0.3),
+                      blurRadius: 8,
+                      offset: const Offset(0, 3),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Stack(
+            children: [
+              if (cell.restMark.isNotEmpty)
+                Positioned(
+                  top: 0,
+                  right: 1,
+                  child: Text(
+                    cell.restMark,
+                    style: TextStyle(
+                      fontSize: cell.restMark.length > 1 ? 7.5 : 8.5,
+                      height: 1,
+                      fontWeight: FontWeight.w700,
+                      color: cell.isToday
+                          ? AppColors.onPrimary
+                          : cell.restMark == '休'
+                              ? const Color(0xFFB42318)
+                              : const Color(0xFF8A5A1E),
+                    ),
+                  ),
+                ),
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(height: 4),
+                    Text(
+                      '${cell.day}',
+                      style: TextStyle(
+                        fontFamily: AppFonts.display,
+                        fontSize: cell.isToday ? 16 : 14,
+                        height: 1.05,
+                        fontWeight: cell.isToday || isSelected ? FontWeight.w700 : FontWeight.w600,
+                        color: cell.isToday
+                            ? AppColors.onPrimary
+                            : isWeekend
+                                ? AppColors.primary
+                                : AppColors.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 12,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          subText,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            height: 1.1,
+                            fontWeight: cell.festival != null || cell.term != null ? FontWeight.w600 : FontWeight.w400,
+                            color: subColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final days = buildMonthDays(displayYear, displayMonth, widget.today);
-    final leadingBlanks = days.isEmpty ? 0 : days.first.weekday - 1;
-    final totalCells = ((leadingBlanks + days.length + 6) ~/ 7) * 7;
+    final days = _getMonthDays(displayYear, displayMonth);
+    final selectedDetail = selectedDate == null ? null : _getDayDetail(selectedDate!);
 
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 380),
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceLow,
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.onSurface.withValues(alpha: 0.12),
-              blurRadius: 24,
-              offset: const Offset(0, 10),
-            ),
-          ],
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-            Row(
+      child: RepaintBoundary(
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 380),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceLow,
+            borderRadius: BorderRadius.circular(28),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.onSurface.withValues(alpha: 0.12),
+                blurRadius: 24,
+                offset: const Offset(0, 10),
+              ),
+            ],
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                IconButton(
-                  onPressed: () => _shiftMonth(-1),
-                  icon: const Icon(Icons.chevron_left, size: 22, color: AppColors.primary),
-                  visualDensity: VisualDensity.compact,
-                  tooltip: '上月',
-                ),
-                Text(
-                  '$displayYear年$displayMonth月',
-                  style: const TextStyle(
-                    fontFamily: AppFonts.display,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.onSurface,
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => _shiftMonth(1),
-                  icon: const Icon(Icons.chevron_right, size: 22, color: AppColors.primary),
-                  visualDensity: VisualDensity.compact,
-                  tooltip: '下月',
-                ),
-                const Spacer(),
-                if (!isCurrentMonth)
-                  TextButton(
-                    onPressed: _backToToday,
-                    style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      minimumSize: Size.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      foregroundColor: AppColors.primary,
+                Row(
+                  children: [
+                    IconButton(
+                      onPressed: () => _shiftMonth(-1),
+                      icon: const Icon(Icons.chevron_left, size: 22, color: AppColors.primary),
+                      visualDensity: VisualDensity.compact,
+                      tooltip: '上月',
                     ),
-                    child: const Text('今', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                  ),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close, size: 20, color: AppColors.onVariant),
-                  visualDensity: VisualDensity.compact,
-                  tooltip: '关闭',
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                for (var i = 0; i < _weekHeaders.length; i += 1)
-                  Expanded(
-                    child: Center(
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 280),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
                       child: Text(
-                        _weekHeaders[i],
-                        style: TextStyle(
-                          fontSize: 12,
+                        '$displayYear年$displayMonth月',
+                        key: ValueKey('title-$displayYear-$displayMonth'),
+                        style: const TextStyle(
+                          fontFamily: AppFonts.display,
+                          fontSize: 20,
                           fontWeight: FontWeight.w600,
-                          color: i >= 5 ? AppColors.primary.withValues(alpha: 0.85) : AppColors.onVariant,
+                          color: AppColors.onSurface,
                         ),
                       ),
                     ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            GestureDetector(
-              onHorizontalDragEnd: (details) {
-                final v = details.primaryVelocity ?? 0;
-                if (v < -220) {
-                  _shiftMonth(1);
-                } else if (v > 220) {
-                  _shiftMonth(-1);
-                }
-              },
-              child: AnimatedSize(
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOutCubic,
-                alignment: Alignment.topCenter,
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 240),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
-                  layoutBuilder: (currentChild, previousChildren) {
-                    return Stack(
-                      alignment: Alignment.topCenter,
-                      children: [
-                        ...previousChildren,
-                        ?currentChild,
-                      ],
-                    );
-                  },
-                  transitionBuilder: (child, animation) {
-                    final beginX = slideDirection == 0 ? 0.0 : (slideDirection > 0 ? 0.08 : -0.08);
-                    final offset = Tween<Offset>(begin: Offset(beginX, 0), end: Offset.zero).animate(animation);
-                    return FadeTransition(
-                      opacity: animation,
-                      child: SlideTransition(position: offset, child: child),
-                    );
-                  },
-                  child: GridView.builder(
-                    key: ValueKey('$displayYear-$displayMonth'),
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 7,
-                      mainAxisSpacing: 6,
-                      crossAxisSpacing: 4,
-                      childAspectRatio: 0.78,
+                    IconButton(
+                      onPressed: () => _shiftMonth(1),
+                      icon: const Icon(Icons.chevron_right, size: 22, color: AppColors.primary),
+                      visualDensity: VisualDensity.compact,
+                      tooltip: '下月',
                     ),
-                    itemCount: totalCells,
-                    itemBuilder: (context, index) {
-                      final dayIndex = index - leadingBlanks;
-                      if (dayIndex < 0 || dayIndex >= days.length) {
-                        return const SizedBox.shrink();
-                      }
-                      final cell = days[dayIndex];
-                      final isWeekend = cell.weekday >= 6;
-                      final isSelected = selectedDate != null &&
-                          selectedDate!.year == displayYear &&
-                          selectedDate!.month == displayMonth &&
-                          selectedDate!.day == cell.day;
-                      final subText = cell.festival ?? cell.term ?? cell.lunarLabel;
-                      final subColor = cell.isToday
-                          ? AppColors.onPrimary.withValues(alpha: 0.9)
-                          : cell.festival != null
-                              ? const Color(0xFFB42318)
-                              : cell.term != null
-                                  ? const Color(0xFF2F6B3A)
-                                  : AppColors.onVariant.withValues(alpha: 0.78);
-
-                      final cellBg = cell.isToday
-                          ? AppColors.primary
-                          : isSelected
-                              ? AppColors.primaryContainer.withValues(alpha: 0.75)
-                              : cell.restMark == '休'
-                                  ? const Color(0xFFF9EAE4)
-                                  : cell.restMark == '调休'
-                                      ? const Color(0xFFF3EBDD)
-                                      : AppColors.surface.withValues(alpha: 0.55);
-
-                      return Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(10),
-                          onTap: () => _selectDay(cell.day),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: cellBg,
-                              borderRadius: BorderRadius.circular(10),
-                              border: cell.isToday
-                                  ? (isSelected ? Border.all(color: AppColors.onPrimaryContainer, width: 1.4) : null)
-                                  : Border.all(
-                                      color: isSelected
-                                          ? AppColors.primary
-                                          : cell.festival != null
-                                              ? AppColors.primary.withValues(alpha: 0.25)
-                                              : AppColors.outline.withValues(alpha: 0.35),
-                                      width: isSelected ? 1.4 : 0.8,
-                                    ),
-                              boxShadow: cell.isToday
-                                  ? [
-                                      BoxShadow(
-                                        color: AppColors.primary.withValues(alpha: 0.3),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 3),
-                                      ),
-                                    ]
-                                  : null,
-                            ),
-                            child: Stack(
-                              children: [
-                                if (cell.restMark.isNotEmpty)
-                                  Positioned(
-                                    top: 0,
-                                    right: 1,
-                                    child: Text(
-                                      cell.restMark,
-                                      style: TextStyle(
-                                        fontSize: cell.restMark.length > 1 ? 7.5 : 8.5,
-                                        height: 1,
-                                        fontWeight: FontWeight.w700,
-                                        color: cell.isToday
-                                            ? AppColors.onPrimary
-                                            : cell.restMark == '休'
-                                                ? const Color(0xFFB42318)
-                                                : const Color(0xFF8A5A1E),
-                                      ),
-                                    ),
-                                  ),
-                                Center(
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        '${cell.day}',
-                                        style: TextStyle(
-                                          fontFamily: AppFonts.display,
-                                          fontSize: cell.isToday ? 16 : 14,
-                                          height: 1.05,
-                                          fontWeight: cell.isToday || isSelected ? FontWeight.w700 : FontWeight.w600,
-                                          color: cell.isToday
-                                              ? AppColors.onPrimary
-                                              : isWeekend
-                                                  ? AppColors.primary
-                                                  : AppColors.onSurface,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      SizedBox(
-                                        width: double.infinity,
-                                        height: 12,
-                                        child: FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: Text(
-                                            subText,
-                                            maxLines: 1,
-                                            softWrap: false,
-                                            style: TextStyle(
-                                              fontSize: 9.5,
-                                              height: 1.1,
-                                              fontWeight: cell.festival != null || cell.term != null ? FontWeight.w600 : FontWeight.w400,
-                                              color: subColor,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
+                    const Spacer(),
+                    if (!isCurrentMonth)
+                      TextButton(
+                        onPressed: _backToToday,
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          foregroundColor: AppColors.primary,
+                        ),
+                        child: const Text('今', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close, size: 20, color: AppColors.onVariant),
+                      visualDensity: VisualDensity.compact,
+                      tooltip: '关闭',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    for (var i = 0; i < _weekHeaders.length; i += 1)
+                      Expanded(
+                        child: Center(
+                          child: Text(
+                            _weekHeaders[i],
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: i >= 5 ? AppColors.primary.withValues(alpha: 0.85) : AppColors.onVariant,
                             ),
                           ),
                         ),
-                      );
-                    },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                GestureDetector(
+                  onHorizontalDragEnd: (details) {
+                    final v = details.primaryVelocity ?? 0;
+                    if (v < -220) {
+                      _shiftMonth(1);
+                    } else if (v > 220) {
+                      _shiftMonth(-1);
+                    }
+                  },
+                  child: AnimatedSize(
+                    duration: const Duration(milliseconds: 380),
+                    curve: Curves.easeInOutCubic,
+                    alignment: Alignment.topCenter,
+                    clipBehavior: Clip.hardEdge,
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 340),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      layoutBuilder: (currentChild, previousChildren) {
+                        return Stack(
+                          alignment: Alignment.topCenter,
+                          children: [
+                            ...previousChildren,
+                            ?currentChild,
+                          ],
+                        );
+                      },
+                      transitionBuilder: (child, animation) {
+                        final beginX = slideDirection == 0 ? 0.0 : (slideDirection > 0 ? 0.045 : -0.045);
+                        final offset = Tween<Offset>(begin: Offset(beginX, 0), end: Offset.zero).animate(animation);
+                        return FadeTransition(
+                          opacity: animation,
+                          child: SlideTransition(position: offset, child: child),
+                        );
+                      },
+                      child: _buildCalendarGrid(days),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 240),
-              curve: Curves.easeOutCubic,
-              alignment: Alignment.topCenter,
-              child: selectedDate == null
-                  ? const SizedBox.shrink()
-                  : Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 180),
-                        child: _DayDetailCard(
-                          key: ValueKey('${selectedDate!.year}-${selectedDate!.month}-${selectedDate!.day}'),
-                          detail: buildDayDetail(selectedDate!),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 380),
+                  curve: Curves.easeInOutCubic,
+                  alignment: Alignment.topCenter,
+                  clipBehavior: Clip.hardEdge,
+                  child: selectedDetail == null
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: RepaintBoundary(
+                            child: AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 300),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              layoutBuilder: (currentChild, previousChildren) {
+                                return Stack(
+                                  alignment: Alignment.topCenter,
+                                  children: [
+                                    ...previousChildren,
+                                    ?currentChild,
+                                  ],
+                                );
+                              },
+                              transitionBuilder: (child, animation) {
+                                final offset = Tween<Offset>(begin: const Offset(0, 0.025), end: Offset.zero).animate(animation);
+                                return FadeTransition(
+                                  opacity: animation,
+                                  child: SlideTransition(position: offset, child: child),
+                                );
+                              },
+                              child: _DayDetailCard(
+                                key: ValueKey('${selectedDate!.year}-${selectedDate!.month}-${selectedDate!.day}'),
+                                detail: selectedDetail,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _LegendDot(color: AppColors.primary, label: '今日'),
-                const SizedBox(width: 12),
-                const _LegendDot(color: Color(0xFFB42318), label: '节日/休'),
-                const SizedBox(width: 12),
-                const _LegendDot(color: Color(0xFF2F6B3A), label: '节气'),
-                const SizedBox(width: 12),
-                const _LegendDot(color: Color(0xFF8A5A1E), label: '调休'),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _LegendDot(color: AppColors.primary, label: '今日'),
+                    const SizedBox(width: 12),
+                    const _LegendDot(color: Color(0xFFB42318), label: '节日/休'),
+                    const SizedBox(width: 12),
+                    const _LegendDot(color: Color(0xFF2F6B3A), label: '节气'),
+                    const SizedBox(width: 12),
+                    const _LegendDot(color: Color(0xFF8A5A1E), label: '调休'),
+                  ],
+                ),
               ],
             ),
-          ],
           ),
         ),
       ),
