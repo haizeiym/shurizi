@@ -187,3 +187,41 @@ class MonthDayCell {
   final String? festival;
   final String? term;
 }
+
+class DayDetail {
+  const DayDetail({
+    required this.solarLabel,
+    required this.weekLabel,
+    required this.lunarLabel,
+    required this.ganzhiLine,
+    required this.animal,
+    required this.animalIcon,
+    required this.zodiac,
+    required this.restMark,
+    required this.festivals,
+    required this.pengzu,
+    required this.yi,
+    required this.ji,
+    required this.chongSha,
+    required this.tianShen,
+    required this.yueXiang,
+    this.term,
+  });
+
+  final String solarLabel;
+  final String weekLabel;
+  final String lunarLabel;
+  final String ganzhiLine;
+  final String animal;
+  final String animalIcon;
+  final String zodiac;
+  final String restMark;
+  final List<String> festivals;
+  final String? term;
+  final String pengzu;
+  final List<String> yi;
+  final List<String> ji;
+  final String chongSha;
+  final String tianShen;
+  final String yueXiang;
+}

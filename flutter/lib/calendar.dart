@@ -203,15 +203,9 @@ String _shortPengzu(String text) => text.length <= 4 ? text : text.substring(0, 
 
 String? _festivalLabelOf(Solar solar, Lunar lunar) {
   final lunarFestivals = lunar.getFestivals();
-  if (lunarFestivals.isNotEmpty) {
-    final first = lunarFestivals.first.replaceAll('节', '');
-    return first.length <= 3 ? first : first.substring(0, 3);
-  }
+  if (lunarFestivals.isNotEmpty) return lunarFestivals.first;
   final solarFestivals = solar.getFestivals();
-  if (solarFestivals.isNotEmpty) {
-    final first = solarFestivals.first.replaceAll('节', '');
-    return first.length <= 3 ? first : first.substring(0, 3);
-  }
+  if (solarFestivals.isNotEmpty) return solarFestivals.first;
   return null;
 }
 
@@ -240,6 +234,36 @@ List<MonthDayCell> buildMonthDays(int year, int month, [DateTime? today]) {
     );
   }
   return cells;
+}
+
+DayDetail buildDayDetail(DateTime date) {
+  final solar = Solar.fromYmd(date.year, date.month, date.day);
+  final lunar = solar.getLunar();
+  final animal = lunar.getYearShengXiao();
+  final festivals = <String>{
+    ...lunar.getFestivals(),
+    ...solar.getFestivals(),
+  }.toList();
+  final termRaw = lunar.getJieQi();
+  return DayDetail(
+    solarLabel: '${solar.getYear()}年${solar.getMonth()}月${solar.getDay()}日',
+    weekLabel: '星期${solar.getWeekInChinese()}',
+    lunarLabel: '农历 ${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}',
+    ganzhiLine:
+        '黄帝 ${lunar.getYear() + 2697}年 · ${lunar.getYearInGanZhi()}年 ${lunar.getMonthInGanZhi()}月 ${lunar.getDayInGanZhi()}日',
+    animal: animal,
+    animalIcon: _animalIcons[animal] ?? '🐾',
+    zodiac: _zodiacTrack(date).from,
+    restMark: _restMarkOf(date),
+    festivals: festivals,
+    term: termRaw.isEmpty ? null : termRaw,
+    pengzu: '${lunar.getPengZuGan()} · ${lunar.getPengZuZhi()}',
+    yi: lunar.getDayYi(),
+    ji: lunar.getDayJi(),
+    chongSha: '冲${lunar.getDayChongDesc()} · 煞${lunar.getDaySha()}',
+    tianShen: '${lunar.getDayTianShen()}（${lunar.getDayTianShenLuck()}）',
+    yueXiang: '${lunar.getYueXiang()}月',
+  );
 }
 
 DayInfo buildDayInfo([DateTime? today]) {
