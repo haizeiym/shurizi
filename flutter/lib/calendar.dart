@@ -201,6 +201,47 @@ String _restMarkOf(DateTime today) {
 
 String _shortPengzu(String text) => text.length <= 4 ? text : text.substring(0, 4);
 
+String? _festivalLabelOf(Solar solar, Lunar lunar) {
+  final lunarFestivals = lunar.getFestivals();
+  if (lunarFestivals.isNotEmpty) {
+    final first = lunarFestivals.first.replaceAll('节', '');
+    return first.length <= 3 ? first : first.substring(0, 3);
+  }
+  final solarFestivals = solar.getFestivals();
+  if (solarFestivals.isNotEmpty) {
+    final first = solarFestivals.first.replaceAll('节', '');
+    return first.length <= 3 ? first : first.substring(0, 3);
+  }
+  return null;
+}
+
+List<MonthDayCell> buildMonthDays(int year, int month, [DateTime? today]) {
+  final now = today ?? DateTime.now();
+  final totalDays = DateTime(year, month + 1, 0).day;
+  final cells = <MonthDayCell>[];
+  for (var d = 1; d <= totalDays; d += 1) {
+    final date = DateTime(year, month, d);
+    final solar = Solar.fromYmd(year, month, d);
+    final lunar = solar.getLunar();
+    final holiday = HolidayUtil.getHolidayByYmd(year, month, d);
+    final restMark = holiday != null ? (holiday.isWork() ? '调休' : '休') : '';
+    final termRaw = lunar.getJieQi();
+    final lunarLabel = lunar.getDay() == 1 ? '${lunar.getMonthInChinese()}月' : lunar.getDayInChinese();
+    cells.add(
+      MonthDayCell(
+        day: d,
+        weekday: date.weekday,
+        isToday: now.year == year && now.month == month && now.day == d,
+        lunarLabel: lunarLabel,
+        restMark: restMark,
+        festival: _festivalLabelOf(solar, lunar),
+        term: termRaw.isEmpty ? null : termRaw,
+      ),
+    );
+  }
+  return cells;
+}
+
 DayInfo buildDayInfo([DateTime? today]) {
   final date = today ?? DateTime.now();
   final solar = Solar.fromDate(date);

@@ -201,6 +201,13 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
+  Future<void> openMonthCalendar() async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => _MonthCalendarDialog(year: day.year, month: day.month, today: now),
+    );
+  }
+
   Future<void> openSurprise() async {
     final page = surprisePages[surpriseIndex];
     await showDialog<void>(
@@ -225,7 +232,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(22, 4, 22, 12),
                     children: [
-                      _Hero(day: day),
+                      _Hero(day: day, onOpenMonth: openMonthCalendar),
                       const SizedBox(height: 2),
                       _LunarBlock(day: day),
                       const SizedBox(height: 8),
@@ -281,8 +288,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
 }
 
 class _Hero extends StatelessWidget {
-  const _Hero({required this.day});
+  const _Hero({required this.day, required this.onOpenMonth});
   final DayInfo day;
+  final VoidCallback onOpenMonth;
 
   @override
   Widget build(BuildContext context) {
@@ -302,14 +310,16 @@ class _Hero extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 3),
+                    padding: const EdgeInsets.only(bottom: 1),
                     child: Text(
-                      '${day.year}年${day.month}月',
+                      '${day.year}',
                       style: const TextStyle(
-                        fontSize: 12.5,
+                        fontFamily: AppFonts.display,
+                        fontSize: 19,
                         height: 1,
-                        fontWeight: FontWeight.w500,
-                        letterSpacing: 0.6,
+                        fontWeight: FontWeight.w700,
+                        fontStyle: FontStyle.italic,
+                        letterSpacing: -0.6,
                         color: AppColors.primary,
                       ),
                     ),
@@ -322,18 +332,360 @@ class _Hero extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 12),
-        Container(
-          constraints: const BoxConstraints(minWidth: 68),
-          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
-          decoration: BoxDecoration(color: const Color(0xFFF6E4D8), borderRadius: BorderRadius.circular(16)),
-          child: Column(
-            children: [
-              const Text('本月', style: TextStyle(fontSize: 10, letterSpacing: 1.6, color: AppColors.onVariant)),
-              Text('${day.monthEnd}日', style: const TextStyle(fontFamily: AppFonts.display, fontSize: 19, height: 1.15, color: AppColors.primary)),
-              Text(day.weekLabel, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF8A3328))),
-            ],
+        Material(
+          color: const Color(0xFFF6E4D8),
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: onOpenMonth,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 66, minHeight: 54),
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+              alignment: Alignment.center,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    '${day.month}',
+                    style: const TextStyle(
+                      fontFamily: AppFonts.display,
+                      fontSize: 28,
+                      height: 1,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -1,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  const Text(
+                    '月',
+                    style: TextStyle(
+                      fontFamily: AppFonts.display,
+                      fontSize: 13,
+                      height: 1,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF8A3328),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _MonthCalendarDialog extends StatefulWidget {
+  const _MonthCalendarDialog({
+    required this.year,
+    required this.month,
+    required this.today,
+  });
+
+  final int year;
+  final int month;
+  final DateTime today;
+
+  @override
+  State<_MonthCalendarDialog> createState() => _MonthCalendarDialogState();
+}
+
+class _MonthCalendarDialogState extends State<_MonthCalendarDialog> {
+  static const _weekHeaders = ['一', '二', '三', '四', '五', '六', '日'];
+  late int displayYear;
+  late int displayMonth;
+  int slideDirection = 0;
+
+  bool get isCurrentMonth => displayYear == widget.today.year && displayMonth == widget.today.month;
+
+  @override
+  void initState() {
+    super.initState();
+    displayYear = widget.year;
+    displayMonth = widget.month;
+  }
+
+  void _shiftMonth(int delta) {
+    final next = DateTime(displayYear, displayMonth + delta, 1);
+    setState(() {
+      slideDirection = delta;
+      displayYear = next.year;
+      displayMonth = next.month;
+    });
+  }
+
+  void _backToToday() {
+    final dir = DateTime(widget.today.year, widget.today.month).compareTo(DateTime(displayYear, displayMonth));
+    setState(() {
+      slideDirection = dir;
+      displayYear = widget.today.year;
+      displayMonth = widget.today.month;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final days = buildMonthDays(displayYear, displayMonth, widget.today);
+    final leadingBlanks = days.isEmpty ? 0 : days.first.weekday - 1;
+    final totalCells = ((leadingBlanks + days.length + 6) ~/ 7) * 7;
+
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 380),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceLow,
+          borderRadius: BorderRadius.circular(28),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.onSurface.withValues(alpha: 0.12),
+              blurRadius: 24,
+              offset: const Offset(0, 10),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                IconButton(
+                  onPressed: () => _shiftMonth(-1),
+                  icon: const Icon(Icons.chevron_left, size: 22, color: AppColors.primary),
+                  visualDensity: VisualDensity.compact,
+                  tooltip: '上月',
+                ),
+                Text(
+                  '$displayYear年$displayMonth月',
+                  style: const TextStyle(
+                    fontFamily: AppFonts.display,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.onSurface,
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => _shiftMonth(1),
+                  icon: const Icon(Icons.chevron_right, size: 22, color: AppColors.primary),
+                  visualDensity: VisualDensity.compact,
+                  tooltip: '下月',
+                ),
+                const Spacer(),
+                if (!isCurrentMonth)
+                  TextButton(
+                    onPressed: _backToToday,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      foregroundColor: AppColors.primary,
+                    ),
+                    child: const Text('今', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  ),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close, size: 20, color: AppColors.onVariant),
+                  visualDensity: VisualDensity.compact,
+                  tooltip: '关闭',
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                for (var i = 0; i < _weekHeaders.length; i += 1)
+                  Expanded(
+                    child: Center(
+                      child: Text(
+                        _weekHeaders[i],
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: i >= 5 ? AppColors.primary.withValues(alpha: 0.85) : AppColors.onVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            GestureDetector(
+              onHorizontalDragEnd: (details) {
+                final v = details.primaryVelocity ?? 0;
+                if (v < -220) {
+                  _shiftMonth(1);
+                } else if (v > 220) {
+                  _shiftMonth(-1);
+                }
+              },
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                transitionBuilder: (child, animation) {
+                  final beginX = slideDirection == 0 ? 0.0 : (slideDirection > 0 ? 0.08 : -0.08);
+                  final offset = Tween<Offset>(begin: Offset(beginX, 0), end: Offset.zero).animate(animation);
+                  return FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(position: offset, child: child),
+                  );
+                },
+                child: GridView.builder(
+                  key: ValueKey('$displayYear-$displayMonth'),
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 7,
+                    mainAxisSpacing: 6,
+                    crossAxisSpacing: 4,
+                    childAspectRatio: 0.84,
+                  ),
+                  itemCount: totalCells,
+                  itemBuilder: (context, index) {
+                    final dayIndex = index - leadingBlanks;
+                    if (dayIndex < 0 || dayIndex >= days.length) {
+                      return const SizedBox.shrink();
+                    }
+                    final cell = days[dayIndex];
+                    final isWeekend = cell.weekday >= 6;
+                    final subText = cell.festival ?? cell.term ?? cell.lunarLabel;
+                    final subColor = cell.isToday
+                        ? AppColors.onPrimary.withValues(alpha: 0.9)
+                        : cell.festival != null
+                            ? const Color(0xFFB42318)
+                            : cell.term != null
+                                ? const Color(0xFF2F6B3A)
+                                : AppColors.onVariant.withValues(alpha: 0.78);
+
+                    final cellBg = cell.isToday
+                        ? AppColors.primary
+                        : cell.restMark == '休'
+                            ? const Color(0xFFF9EAE4)
+                            : cell.restMark == '调休'
+                                ? const Color(0xFFF3EBDD)
+                                : AppColors.surface.withValues(alpha: 0.55);
+
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: cellBg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: cell.isToday
+                            ? null
+                            : Border.all(
+                                color: cell.festival != null
+                                    ? AppColors.primary.withValues(alpha: 0.25)
+                                    : AppColors.outline.withValues(alpha: 0.35),
+                                width: 0.8,
+                              ),
+                        boxShadow: cell.isToday
+                            ? [
+                                BoxShadow(
+                                  color: AppColors.primary.withValues(alpha: 0.3),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ]
+                            : null,
+                      ),
+                      child: Stack(
+                        children: [
+                          if (cell.restMark.isNotEmpty)
+                            Positioned(
+                              top: 0,
+                              right: 1,
+                              child: Text(
+                                cell.restMark,
+                                style: TextStyle(
+                                  fontSize: cell.restMark.length > 1 ? 7.5 : 8.5,
+                                  height: 1,
+                                  fontWeight: FontWeight.w700,
+                                  color: cell.isToday
+                                      ? AppColors.onPrimary
+                                      : cell.restMark == '休'
+                                          ? const Color(0xFFB42318)
+                                          : const Color(0xFF8A5A1E),
+                                ),
+                              ),
+                            ),
+                          Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const SizedBox(height: 3),
+                                Text(
+                                  '${cell.day}',
+                                  style: TextStyle(
+                                    fontFamily: AppFonts.display,
+                                    fontSize: cell.isToday ? 16 : 14,
+                                    height: 1.05,
+                                    fontWeight: cell.isToday ? FontWeight.w700 : FontWeight.w600,
+                                    color: cell.isToday
+                                        ? AppColors.onPrimary
+                                        : isWeekend
+                                            ? AppColors.primary
+                                            : AppColors.onSurface,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  subText,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    height: 1.05,
+                                    fontWeight: cell.festival != null || cell.term != null ? FontWeight.w600 : FontWeight.w400,
+                                    color: subColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _LegendDot(color: AppColors.primary, label: '今日'),
+                const SizedBox(width: 12),
+                const _LegendDot(color: Color(0xFFB42318), label: '节日/休'),
+                const SizedBox(width: 12),
+                const _LegendDot(color: Color(0xFF2F6B3A), label: '节气'),
+                const SizedBox(width: 12),
+                const _LegendDot(color: Color(0xFF8A5A1E), label: '调休'),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LegendDot extends StatelessWidget {
+  const _LegendDot({required this.color, required this.label});
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 4),
+        Text(label, style: const TextStyle(fontSize: 10.5, color: AppColors.onVariant)),
       ],
     );
   }
@@ -369,13 +721,18 @@ class _LunarBlock extends StatelessWidget {
                       color: AppColors.onVariant,
                     ),
                   ),
-                  Text(
-                    day.pengzuGan,
-                    style: TextStyle(
-                      fontSize: 11,
-                      height: 1.1,
-                      letterSpacing: 0.4,
-                      color: subtleText,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      day.pengzu,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 11,
+                        height: 1.1,
+                        letterSpacing: 0.3,
+                        color: subtleText,
+                      ),
                     ),
                   ),
                 ],
@@ -423,7 +780,7 @@ class _LunarBlock extends StatelessWidget {
                   else
                     const SizedBox.shrink(),
                   Text(
-                    day.pengzuZhi,
+                    day.weekLabel,
                     style: TextStyle(
                       fontSize: 11,
                       height: 1.1,

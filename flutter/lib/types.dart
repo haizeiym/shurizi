@@ -167,3 +167,23 @@ class DayInfo {
   final TrackInfo term;
   final TrackInfo zodiac;
 }
+
+class MonthDayCell {
+  const MonthDayCell({
+    required this.day,
+    required this.weekday,
+    required this.isToday,
+    required this.lunarLabel,
+    required this.restMark,
+    this.festival,
+    this.term,
+  });
+
+  final int day;
+  final int weekday;
+  final bool isToday;
+  final String lunarLabel;
+  final String restMark;
+  final String? festival;
+  final String? term;
+}
