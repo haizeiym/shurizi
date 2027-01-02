@@ -10,6 +10,7 @@ const _storeTodos = 'shurizi.todos';
 const _storeQuoteUrl = 'shurizi.quote_url';
 const _storeCustomQuotes = 'shurizi.custom_quotes';
 const _storeSettings = 'shurizi.settings';
+const _storeSurpriseGuideShown = 'shurizi.surprise_guide_shown';
 
 Future<List<Todo>> loadTodos() async {
   try {
@@ -94,6 +95,25 @@ Future<void> saveAppSettings(AppSettings settings) async {
     await prefs.setString(_storeSettings, jsonEncode(settings.toJson()));
   } catch (err, stack) {
     debugPrint('保存应用设置失败: $err\n$stack');
+  }
+}
+
+Future<bool> loadSurpriseGuideShown() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_storeSurpriseGuideShown) ?? false;
+  } catch (err, stack) {
+    debugPrint('读取引导标记失败: $err\n$stack');
+    return false;
+  }
+}
+
+Future<void> markSurpriseGuideShown() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_storeSurpriseGuideShown, true);
+  } catch (err, stack) {
+    debugPrint('保存引导标记失败: $err\n$stack');
   }
 }
 

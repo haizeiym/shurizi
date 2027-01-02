@@ -51,7 +51,7 @@ DateTime? _parseDueDate(Object? raw) {
 DateTime dateOnly(DateTime value) => DateTime(value.year, value.month, value.day);
 
 DateTime minAllowedDueDate([DateTime? now]) {
-  final target = (now ?? DateTime.now()).add(const Duration(minutes: 3));
+  final target = (now ?? DateTime.now()).add(const Duration(minutes: 5));
   return DateTime(target.year, target.month, target.day, target.hour, target.minute, target.second);
 }
 

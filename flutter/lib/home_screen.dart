@@ -35,6 +35,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Timer? countdownTimer;
   Timer? midnightTimer;
   Timer? _celebrationTimer;
+  Timer? _guideTimer;
   List<Todo> todos = [];
   List<Quote> customQuotes = [];
   String quoteSourceUrl = '';
@@ -64,12 +65,19 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         );
       });
     }
-    Future.wait([loadTodos(), loadCustomQuotes(), loadQuoteUrl(), loadAppSettings()]).then((results) {
+    Future.wait([
+      loadTodos(),
+      loadCustomQuotes(),
+      loadQuoteUrl(),
+      loadAppSettings(),
+      loadSurpriseGuideShown(),
+    ]).then((results) {
       if (!mounted) return;
       final items = results[0] as List<Todo>;
       final savedQuotes = results[1] as List<Quote>;
       final savedUrl = results[2] as String;
       final savedSettings = results[3] as AppSettings;
+      final guideShown = results[4] as bool;
       AppColors.applyPreset(themePresetById(savedSettings.themeId));
       setState(() {
         todos = items;
@@ -81,6 +89,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       });
       widget.onThemeChanged?.call(savedSettings.themeId);
       syncTodoNotifications(items);
+      if (!guideShown) {
+        _guideTimer = Timer(const Duration(milliseconds: 650), () {
+          if (!mounted) return;
+          _showFirstLaunchSurpriseGuide();
+        });
+      }
     }).catchError((Object err, StackTrace stack) {
       debugPrint('加载本地数据失败: $err\n$stack');
       if (!mounted) return;
@@ -185,6 +199,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _guideTimer?.cancel();
     _celebrationTimer?.cancel();
     midnightTimer?.cancel();
     countdownTimer?.cancel();
@@ -316,6 +331,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     return openSurprisePage(configured);
   }
 
+  Future<void> _showFirstLaunchSurpriseGuide() async {
+    await markSurpriseGuideShown();
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => _SurpriseGuideDialog(
+        leftLabel: appSettings.leftSwipePage.label,
+        rightLabel: appSettings.rightSwipePage.label,
+      ),
+    );
+  }
+
   Future<void> openQuoteManager() async {
     await showDialog<void>(
       context: context,
@@ -417,7 +444,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 18, top: 8),
+                      padding: const EdgeInsets.only(bottom: 42, top: 6),
                       child: _SurpriseActionButton(
                         onTap: openRandomSurprisePage,
                         onLongPress: handleSurpriseLongPress,
@@ -2342,14 +2369,99 @@ class _QuotePanelState extends State<_QuotePanel> {
               ),
             ),
             const SizedBox(height: 16),
-            Text(
-              widget.quote.text,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontFamily: AppFonts.display, fontSize: 24, height: 37 / 24, color: AppColors.onSurface),
+            _BalancedQuoteText(
+              text: widget.quote.text,
+              style: TextStyle(fontFamily: AppFonts.display, fontSize: 23, height: 36 / 23, color: AppColors.onSurface),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _BalancedQuoteText extends StatelessWidget {
+  const _BalancedQuoteText({required this.text, required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  static List<String> _splitClauses(String input) {
+    final matches = RegExp(r'[^，。；：、？！\n]+[，。；：、？！]*[”」』》）]*').allMatches(input);
+    final raw = [
+      for (final m in matches)
+        if (m.group(0)!.trim().isNotEmpty) m.group(0)!.trim(),
+    ];
+    if (raw.isEmpty) return [input];
+
+    // 将末尾带冒号的引导短语（如“月理：”）尽量或按自然断点保留，并将孤立闭合标点吸附到前一句
+    final merged = <String>[];
+    for (final part in raw) {
+      if (merged.isNotEmpty && RegExp(r'^[，。；：、？！”」』》）]+$').hasMatch(part)) {
+        merged[merged.length - 1] = '${merged.last}$part';
+      } else {
+        merged.add(part);
+      }
+    }
+    return merged;
+  }
+
+  double _measureWidth(String line, TextDirection direction, TextScaler scaler) {
+    final painter = TextPainter(
+      text: TextSpan(text: line, style: style),
+      maxLines: 1,
+      textDirection: direction,
+      textScaler: scaler,
+    )..layout();
+    return painter.width;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final clauses = _splitClauses(text);
+    final direction = Directionality.of(context);
+    final scaler = MediaQuery.textScalerOf(context);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxW = constraints.maxWidth;
+        final lines = <String>[];
+        var current = '';
+
+        for (final clause in clauses) {
+          final candidate = current.isEmpty ? clause : '$current$clause';
+          if (current.isEmpty || _measureWidth(candidate, direction, scaler) <= maxW) {
+            current = candidate;
+          } else {
+            lines.add(current);
+            current = clause;
+          }
+        }
+        if (current.isNotEmpty) lines.add(current);
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            for (final line in lines)
+              SizedBox(
+                width: maxW,
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      line,
+                      maxLines: 1,
+                      softWrap: false,
+                      textAlign: TextAlign.center,
+                      style: style,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -2644,7 +2756,7 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
     final minTime = minAllowedDueDate();
     setState(() {
       dueDate = next;
-      errorText = next.isBefore(minTime) ? '时间需晚于当前时间至少 3 分钟' : null;
+      errorText = next.isBefore(minTime) ? '时间需晚于当前时间至少 5 分钟' : null;
     });
   }
 
@@ -2676,7 +2788,7 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
     final text = controller.text.trim();
     if (text.isEmpty) return;
     if (dueDate.isBefore(minAllowedDueDate())) {
-      setState(() => errorText = '时间需晚于当前时间至少 3 分钟');
+      setState(() => errorText = '时间需晚于当前时间至少 5 分钟');
       return;
     }
     Navigator.pop(context, (text: text, dueDate: dueDate));
@@ -2935,6 +3047,118 @@ class _SurpriseActionButtonState extends State<_SurpriseActionButton> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _SurpriseGuideDialog extends StatelessWidget {
+  const _SurpriseGuideDialog({
+    required this.leftLabel,
+    required this.rightLabel,
+  });
+
+  final String leftLabel;
+  final String rightLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      alignment: Alignment.bottomCenter,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 92),
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 340),
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceLow,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: AppColors.primary.withValues(alpha: 0.22)),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.onSurface.withValues(alpha: 0.14),
+                blurRadius: 22,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.auto_awesome_rounded, size: 18, color: AppColors.primary),
+                  const SizedBox(width: 6),
+                  Text(
+                    '「惊喜」按钮玩法',
+                    style: TextStyle(
+                      fontFamily: AppFonts.display,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.onSurface,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              const _GuideItem(badge: '单击', text: '随机打开日历、待办、语录或设置页面'),
+              const SizedBox(height: 6),
+              const _GuideItem(badge: '长按', text: '以列表预览全部页面，点选直达'),
+              const SizedBox(height: 6),
+              _GuideItem(badge: '左滑', text: '快捷打开「$leftLabel」（可在设置自定义）'),
+              const SizedBox(height: 6),
+              _GuideItem(badge: '右滑', text: '快捷打开「$rightLabel」（可在设置自定义）'),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: AppColors.onPrimary,
+                    shape: const StadiumBorder(),
+                  ),
+                  child: const Text('知道了'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GuideItem extends StatelessWidget {
+  const _GuideItem({required this.badge, required this.text});
+  final String badge;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Container(
+          width: 40,
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: AppColors.primaryContainer,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            badge,
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.primary),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(text, style: TextStyle(fontSize: 12.5, color: AppColors.onSurface)),
+        ),
+      ],
     );
   }
 }
