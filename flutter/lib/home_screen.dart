@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'calendar.dart';
 import 'completed_todos_dialog.dart';
 import 'fireworks_overlay.dart';
+import 'google_calendar_sync.dart';
 import 'notifications.dart';
 import 'quotes.dart';
 import 'rive_assets.dart';
@@ -16,6 +17,7 @@ import 'storage.dart';
 import 'theme.dart';
 import 'track_icons.dart';
 import 'types.dart';
+import 'widget_sync.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.onThemeChanged});
@@ -36,6 +38,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Timer? midnightTimer;
   Timer? _celebrationTimer;
   Timer? _guideTimer;
+  StreamSubscription<Uri?>? _widgetClickSub;
   List<Todo> todos = [];
   List<Quote> customQuotes = [];
   String quoteSourceUrl = '';
@@ -89,6 +92,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       });
       widget.onThemeChanged?.call(savedSettings.themeId);
       syncTodoNotifications(items);
+      syncHomeWidget(day: day, todos: items);
       if (!guideShown) {
         _guideTimer = Timer(const Duration(milliseconds: 650), () {
           if (!mounted) return;
@@ -99,6 +103,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       debugPrint('加载本地数据失败: $err\n$stack');
       if (!mounted) return;
       setState(() => ready = true);
+    });
+    initHomeWidgetLaunchListener(() {
+      if (mounted) addTodo();
+    }).then((sub) {
+      if (!mounted) {
+        sub?.cancel();
+        return;
+      }
+      _widgetClickSub = sub;
     });
   }
 
@@ -175,6 +188,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     });
     _syncCountdownTimer();
     _scheduleMidnightRefresh();
+    syncHomeWidget(day: nextDay, todos: todos);
     if (festivalChanged || termChanged || zodiacChanged) {
       _triggerTrackCelebration(
         festivalChanged: festivalChanged,
@@ -199,6 +213,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _widgetClickSub?.cancel();
     _guideTimer?.cancel();
     _celebrationTimer?.cancel();
     midnightTimer?.cancel();
@@ -215,6 +230,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     } catch (err, stack) {
       debugPrint('保存待办失败: $err\n$stack');
     }
+    await syncHomeWidget(day: day, todos: next);
   }
 
   Future<void> addTodo() async {
@@ -225,30 +241,59 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final value = draft?.text.trim() ?? '';
     if (value.isEmpty || draft == null) return;
     if (draft.dueDate.isBefore(minAllowedDueDate())) return;
-    final created = Todo(
+    var created = Todo(
       id: '${DateTime.now().millisecondsSinceEpoch}',
       text: value,
       done: false,
       dueDate: draft.dueDate,
     );
+    if (appSettings.syncGoogleCalendar) {
+      final eventId = await syncAddTodoToGoogleCalendar(created);
+      if (eventId != null) {
+        created = created.copyWith(calendarEventId: eventId);
+      }
+    }
     await persist([created, ...todos]);
     await scheduleTodoNotification(created);
   }
 
   Future<void> toggleTodo(String id) async {
-    Todo? updated;
-    final next = todos.map((item) {
-      if (item.id != id) return item;
-      updated = item.copyWith(done: !item.done);
-      return updated!;
-    }).toList();
-    await persist(next);
-    if (updated != null) {
-      await scheduleTodoNotification(updated!);
+    Todo? target;
+    for (final item in todos) {
+      if (item.id == id) {
+        target = item;
+        break;
+      }
     }
+    if (target == null) return;
+    var updated = target.copyWith(done: !target.done);
+    if (appSettings.syncGoogleCalendar) {
+      if (updated.done) {
+        await syncDeleteTodoFromGoogleCalendar(updated);
+        updated = updated.copyWith(clearCalendarEventId: true);
+      } else {
+        final eventId = await syncAddTodoToGoogleCalendar(updated);
+        if (eventId != null) {
+          updated = updated.copyWith(calendarEventId: eventId);
+        }
+      }
+    }
+    final next = todos.map((item) => item.id == id ? updated : item).toList();
+    await persist(next);
+    await scheduleTodoNotification(updated);
   }
 
   Future<void> deleteTodo(String id) async {
+    Todo? target;
+    for (final item in todos) {
+      if (item.id == id) {
+        target = item;
+        break;
+      }
+    }
+    if (target != null && appSettings.syncGoogleCalendar) {
+      await syncDeleteTodoFromGoogleCalendar(target);
+    }
     await persist(todos.where((item) => item.id != id).toList());
     await cancelTodoNotification(id);
   }

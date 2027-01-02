@@ -1,18 +1,37 @@
 class Todo {
-  const Todo({required this.id, required this.text, required this.done, this.dueDate});
+  const Todo({
+    required this.id,
+    required this.text,
+    required this.done,
+    this.dueDate,
+    this.calendarEventId,
+  });
 
   final String id;
   final String text;
   final bool done;
   final DateTime? dueDate;
+  final String? calendarEventId;
 
-  Todo copyWith({bool? done}) => Todo(id: id, text: text, done: done ?? this.done, dueDate: dueDate);
+  Todo copyWith({
+    bool? done,
+    String? calendarEventId,
+    bool clearCalendarEventId = false,
+  }) =>
+      Todo(
+        id: id,
+        text: text,
+        done: done ?? this.done,
+        dueDate: dueDate,
+        calendarEventId: clearCalendarEventId ? null : (calendarEventId ?? this.calendarEventId),
+      );
 
   Map<String, Object> toJson() => {
         'id': id,
         'text': text,
         'done': done,
         if (dueDate != null) 'dueDate': _ymdhms(dueDate!),
+        'calendarEventId': ?calendarEventId,
       };
 
   static Todo? fromJson(Object? raw) {
@@ -20,7 +39,13 @@ class Todo {
     final id = raw['id'];
     final text = raw['text'];
     if (id is! String || text is! String) return null;
-    return Todo(id: id, text: text, done: raw['done'] == true, dueDate: _parseDueDate(raw['dueDate']));
+    return Todo(
+      id: id,
+      text: text,
+      done: raw['done'] == true,
+      dueDate: _parseDueDate(raw['dueDate']),
+      calendarEventId: raw['calendarEventId'] is String ? raw['calendarEventId'] as String : null,
+    );
   }
 }
 
@@ -327,6 +352,7 @@ class AppSettings {
     this.leftSwipePage = SurprisePage.settings,
     this.rightSwipePage = SurprisePage.completedTodos,
     this.themeId = 'cinnabar',
+    this.syncGoogleCalendar = true,
   });
 
   /// 为 null 时长按打开「全部页面预览列表」，否则直接打开指定页面
@@ -334,6 +360,7 @@ class AppSettings {
   final SurprisePage leftSwipePage;
   final SurprisePage rightSwipePage;
   final String themeId;
+  final bool syncGoogleCalendar;
 
   AppSettings copyWith({
     SurprisePage? longPressPage,
@@ -341,12 +368,14 @@ class AppSettings {
     SurprisePage? leftSwipePage,
     SurprisePage? rightSwipePage,
     String? themeId,
+    bool? syncGoogleCalendar,
   }) {
     return AppSettings(
       longPressPage: clearLongPressPage ? null : (longPressPage ?? this.longPressPage),
       leftSwipePage: leftSwipePage ?? this.leftSwipePage,
       rightSwipePage: rightSwipePage ?? this.rightSwipePage,
       themeId: themeId ?? this.themeId,
+      syncGoogleCalendar: syncGoogleCalendar ?? this.syncGoogleCalendar,
     );
   }
 
@@ -355,6 +384,7 @@ class AppSettings {
         'leftSwipePage': leftSwipePage.name,
         'rightSwipePage': rightSwipePage.name,
         'themeId': themeId,
+        'syncGoogleCalendar': syncGoogleCalendar,
       };
 
   static AppSettings fromJson(Object? raw) {
@@ -377,6 +407,7 @@ class AppSettings {
       leftSwipePage: SurprisePage.fromName(raw['leftSwipePage'], SurprisePage.settings),
       rightSwipePage: SurprisePage.fromName(raw['rightSwipePage'], SurprisePage.completedTodos),
       themeId: themeId,
+      syncGoogleCalendar: raw['syncGoogleCalendar'] is bool ? raw['syncGoogleCalendar'] as bool : true,
     );
   }
 }

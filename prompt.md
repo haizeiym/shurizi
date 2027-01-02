@@ -93,3 +93,15 @@
   - 基于 `flutter_local_notifications` + `timezone`，按待办精确截止时间（年/月/日 时:分:秒）调度系统本地通知；Web 预览端自动安全跳过不影响调试。
   - 新增待办或取消勾选完成时自动调度通知；勾选完成或已过期时自动取消通知；启动加载待办时同步恢复未完成待办通知。
   - 已完成 Android（`POST_NOTIFICATIONS`、`SCHEDULE_EXACT_ALARM`、开机自启 Receiver、Gradle desugaring）与 iOS（`UNUserNotificationCenter` 前台通知代理与权限申请）原生配置。
+
+---
+
+### 五、桌面小组件与 Google 日历同步（`widget_sync.dart` + `google_calendar_sync.dart`）
+- **桌面小组件（`home_widget` + Android `ShuriziWidgetProvider`）**：
+  - 暖宣纸风 4×2 可缩放桌面小组件，实时展示今日公历/农历、下一法定节日倒计时及放假天数、最多 3 条最近未完成待办；
+  - 右上角提供 **「+ 添加」** 按钮，点击通过 `shurizi://add-todo` 深链直接拉起应用并弹出添加待办窗口；
+  - 待办增删改、应用启动及每日凌晨刷新时自动同步更新桌面小组件。
+- **同步 Google 日历（原生 `CalendarContract` / `EventKit`）**：
+  - 优先自动绑定设备上已登录的 **Google 日历**（`com.google` / Gmail 账户），无 Google 账户时回退系统默认可写日历；
+  - **添加待办 / 恢复待办**时自动同步写入 Google 日历并记录 `calendarEventId`；**删除待办 / 勾选完成**时自动从 Google 日历中同步删除对应日程；
+  - 在设置页面提供「同步 Google 日历」开关与已连接日历状态展示，Web 预览端安全跳过不影响调试。

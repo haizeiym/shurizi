@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'google_calendar_sync.dart';
 import 'store_update.dart';
 import 'theme.dart';
 import 'types.dart';
@@ -168,11 +169,32 @@ class _SettingsDialogState extends State<SettingsDialog> {
   bool hasStoreUpdate = false;
   bool canInAppUpdate = false;
   String? updateMessage;
+  CalendarSyncStatus? calendarStatus;
 
   @override
   void initState() {
     super.initState();
     settings = widget.initialSettings;
+    _refreshCalendarStatus();
+  }
+
+  Future<void> _refreshCalendarStatus() async {
+    final status = await getGoogleCalendarStatus();
+    if (!mounted) return;
+    setState(() => calendarStatus = status);
+  }
+
+  Future<void> _toggleGoogleCalendar(bool enabled) async {
+    if (enabled) {
+      final granted = await requestGoogleCalendarPermission();
+      await _refreshCalendarStatus();
+      if (!mounted) return;
+      if (!granted && (calendarStatus?.supported ?? false)) {
+        _update(settings.copyWith(syncGoogleCalendar: false));
+        return;
+      }
+    }
+    _update(settings.copyWith(syncGoogleCalendar: enabled));
   }
 
   void _update(AppSettings next) {
@@ -210,6 +232,19 @@ class _SettingsDialogState extends State<SettingsDialog> {
     final ok = await openGooglePlayStore();
     if (!mounted || ok) return;
     setState(() => updateMessage = '无法打开 Google Play 商店页。');
+  }
+
+  String _calendarSubtitle() {
+    final status = calendarStatus;
+    if (status == null || !status.supported) {
+      return '在 Android / iOS 设备上自动将待办增删同步至 Google 日历';
+    }
+    if (!settings.syncGoogleCalendar) return '已关闭待办与 Google 日历同步';
+    if (!status.granted) return '开启后将请求日历权限并优先绑定 Google 日历';
+    if (status.calendarName.isEmpty) return '已授权，未检测到可写日历账户';
+    return status.isGoogle
+        ? '已连接 Google 日历：${status.calendarName}'
+        : '已连接系统日历：${status.calendarName}';
   }
 
   @override
@@ -295,6 +330,49 @@ class _SettingsDialogState extends State<SettingsDialog> {
                       onTap: () => _update(settings.copyWith(themeId: preset.id)),
                     ),
                 ],
+              ),
+              const SizedBox(height: 14),
+              const _SectionLabel('同步与桌面小组件'),
+              const SizedBox(height: 6),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(12, 8, 8, 10),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('同步 Google 日历', style: TextStyle(fontSize: 13.5, color: AppColors.onSurface)),
+                              const SizedBox(height: 2),
+                              Text(
+                                _calendarSubtitle(),
+                                style: TextStyle(fontSize: 11, color: AppColors.onVariant),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Switch(
+                          value: settings.syncGoogleCalendar,
+                          activeThumbColor: AppColors.primary,
+                          onChanged: _toggleGoogleCalendar,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '桌面小组件：长按手机桌面添加「数日子小组件」，支持节日倒计时、待办显示与快捷 + 添加。',
+                      style: TextStyle(fontSize: 11, height: 1.35, color: AppColors.onVariant),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 14),
               const _SectionLabel('关于与更新'),
