@@ -21,6 +21,7 @@ class UpdateCheckResult {
 }
 
 bool get _isAndroidNative => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+bool get isGooglePlayUpdateSupported => _isAndroidNative;
 
 Future<bool> openGooglePlayStore() async {
   try {

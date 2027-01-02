@@ -206,7 +206,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         _refreshForNewDay();
       } else {
         _scheduleMidnightRefresh();
+        syncHomeWidget(day: day, todos: todos);
       }
+    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+      syncHomeWidget(day: day, todos: todos);
     }
   }
 

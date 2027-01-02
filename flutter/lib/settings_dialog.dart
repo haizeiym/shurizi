@@ -397,38 +397,40 @@ class _SettingsDialogState extends State<SettingsDialog> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Text('软件更新', style: TextStyle(fontSize: 13, color: AppColors.onVariant)),
-                        const Spacer(),
-                        if (hasStoreUpdate) ...[
-                          FilledButton(
-                            onPressed: _goUpdate,
+                    if (isGooglePlayUpdateSupported) ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Text('软件更新', style: TextStyle(fontSize: 13, color: AppColors.onVariant)),
+                          const Spacer(),
+                          if (hasStoreUpdate) ...[
+                            FilledButton(
+                              onPressed: _goUpdate,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: AppColors.onPrimary,
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Text('立即更新', style: TextStyle(fontSize: 12)),
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          FilledButton.tonal(
+                            onPressed: checkingUpdate ? null : _checkUpdate,
                             style: FilledButton.styleFrom(
-                              backgroundColor: AppColors.primary,
-                              foregroundColor: AppColors.onPrimary,
+                              backgroundColor: AppColors.primaryContainer,
+                              foregroundColor: AppColors.onPrimaryContainer,
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                               minimumSize: Size.zero,
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
-                            child: const Text('立即更新', style: TextStyle(fontSize: 12)),
+                            child: Text(checkingUpdate ? '检查中...' : '检查更新', style: const TextStyle(fontSize: 12)),
                           ),
-                          const SizedBox(width: 6),
                         ],
-                        FilledButton.tonal(
-                          onPressed: checkingUpdate ? null : _checkUpdate,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.primaryContainer,
-                            foregroundColor: AppColors.onPrimaryContainer,
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          child: Text(checkingUpdate ? '检查中...' : '检查更新', style: const TextStyle(fontSize: 12)),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                     const SizedBox(height: 10),
                     Row(
                       children: [

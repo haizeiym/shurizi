@@ -60,7 +60,7 @@
             </intent-filter>
         </receiver>
         <receiver
-            android:name=".ShuriziWidgetProvider"
+            android:name="com.shurizi.shurizi.ShuriziWidgetProvider"
             android:exported="true"
             android:label="数日子小组件">
             <intent-filter>

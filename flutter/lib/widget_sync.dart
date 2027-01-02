@@ -5,7 +5,7 @@ import 'package:home_widget/home_widget.dart';
 
 import 'types.dart';
 
-const _androidWidgetProvider = 'ShuriziWidgetProvider';
+const _androidWidgetQualifiedName = 'com.shurizi.shurizi.ShuriziWidgetProvider';
 const _iosAppGroupId = 'group.com.shurizi.app';
 const _iosWidgetName = 'ShuriziWidget';
 
@@ -64,7 +64,7 @@ Future<void> syncHomeWidget({
       HomeWidget.saveWidgetData<String>('widget_todo_3', formatLine(2)),
     ]);
     await HomeWidget.updateWidget(
-      androidName: _androidWidgetProvider,
+      qualifiedAndroidName: _androidWidgetQualifiedName,
       iOSName: _iosWidgetName,
     );
   } catch (err, stack) {
