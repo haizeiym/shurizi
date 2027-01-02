@@ -141,12 +141,14 @@ TrackInfo _festivalTrack(DateTime today) {
     progress: _calcProgress(total, days),
     toDate: _solarToDate(next.solar),
     toMeta: _formatToMeta(next.solar),
+    isTransitionDay: prev.solar.toYmd() == todaySolar.toYmd(),
     extra: rest > 0 ? '休$rest天' : null,
   );
 }
 
 TrackInfo _termTrack(DateTime today) {
-  final lunar = Solar.fromDate(today).getLunar();
+  final todaySolar = Solar.fromDate(today);
+  final lunar = todaySolar.getLunar();
   final prev = lunar.getPrevJieQi(true);
   final next = lunar.getNextJieQi(true);
   final days = _daysBetween(today, next.getSolar()).clamp(0, 9999).toInt();
@@ -159,10 +161,12 @@ TrackInfo _termTrack(DateTime today) {
     progress: _calcProgress(total, days),
     toDate: _solarToDate(next.getSolar()),
     toMeta: _formatToMeta(next.getSolar()),
+    isTransitionDay: prev.getSolar().toYmd() == todaySolar.toYmd(),
   );
 }
 
 TrackInfo _zodiacTrack(DateTime today) {
+  final todaySolar = Solar.fromDate(today);
   final month = today.month;
   final day = today.day;
   var current = _zodiacBounds.first;
@@ -190,6 +194,7 @@ TrackInfo _zodiacTrack(DateTime today) {
     progress: _calcProgress(total, days),
     toDate: _solarToDate(nextSolar),
     toMeta: _formatToMeta(nextSolar),
+    isTransitionDay: prevSolar.toYmd() == todaySolar.toYmd(),
   );
 }
 

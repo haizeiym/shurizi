@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import 'calendar.dart';
 import 'completed_todos_dialog.dart';
+import 'fireworks_overlay.dart';
 import 'notifications.dart';
 import 'quotes.dart';
 import 'rive_assets.dart';
@@ -26,12 +27,14 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final math.Random _random = math.Random();
+  final FireworksController _fireworks = FireworksController();
   late DayInfo day;
   late Quote quote;
   late final AnimationController fade;
   DateTime now = DateTime.now();
   Timer? countdownTimer;
   Timer? midnightTimer;
+  Timer? _celebrationTimer;
   List<Todo> todos = [];
   List<Quote> customQuotes = [];
   String quoteSourceUrl = '';
@@ -51,6 +54,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 320))..forward();
     _syncCountdownTimer();
     _scheduleMidnightRefresh();
+    if (day.festival.isTransitionDay || day.term.isTransitionDay || day.zodiac.isTransitionDay) {
+      _celebrationTimer = Timer(const Duration(milliseconds: 460), () {
+        if (!mounted) return;
+        _triggerTrackCelebration(
+          festivalChanged: day.festival.isTransitionDay,
+          termChanged: day.term.isTransitionDay,
+          zodiacChanged: day.zodiac.isTransitionDay,
+        );
+      });
+    }
     Future.wait([loadTodos(), loadCustomQuotes(), loadQuoteUrl(), loadAppSettings()]).then((results) {
       if (!mounted) return;
       final items = results[0] as List<Todo>;
@@ -99,16 +112,62 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     midnightTimer = Timer(delay.isNegative ? const Duration(seconds: 1) : delay, _refreshForNewDay);
   }
 
+  void _triggerTrackCelebration({
+    required bool festivalChanged,
+    required bool termChanged,
+    required bool zodiacChanged,
+  }) {
+    final colors = <Color>[];
+    if (festivalChanged) {
+      colors.add(
+        trackNodeTheme(
+          day.festival.from,
+          fallback: const TrackNodeTheme(bg: Color(0xFFF8E4DC), ink: Color(0xFF8C2D22), accent: Color(0xFFD94B34)),
+        ).accent,
+      );
+    }
+    if (termChanged) {
+      colors.add(
+        trackNodeTheme(
+          day.term.from,
+          fallback: const TrackNodeTheme(bg: Color(0xFFE4EEDC), ink: Color(0xFF345630), accent: Color(0xFF3F8A52)),
+        ).accent,
+      );
+    }
+    if (zodiacChanged) {
+      colors.add(
+        trackNodeTheme(
+          day.zodiac.from,
+          fallback: const TrackNodeTheme(bg: Color(0xFFF3EAD3), ink: Color(0xFF6B501E), accent: Color(0xFF4678B8)),
+        ).accent,
+      );
+    }
+    colors.addAll([AppColors.primary, const Color(0xFFE8A838), const Color(0xFFD94B34)]);
+    _fireworks.launch(palette: colors);
+  }
+
   void _refreshForNewDay() {
     if (!mounted) return;
     final current = DateTime.now();
+    final prevDay = day;
+    final nextDay = buildDayInfo(current);
+    final festivalChanged = prevDay.festival.to != nextDay.festival.to || nextDay.festival.isTransitionDay;
+    final termChanged = prevDay.term.to != nextDay.term.to || nextDay.term.isTransitionDay;
+    final zodiacChanged = prevDay.zodiac.to != nextDay.zodiac.to || nextDay.zodiac.isTransitionDay;
     setState(() {
       now = current;
-      day = buildDayInfo(current);
+      day = nextDay;
       quote = quoteOfDay(current, customQuotes);
     });
     _syncCountdownTimer();
     _scheduleMidnightRefresh();
+    if (festivalChanged || termChanged || zodiacChanged) {
+      _triggerTrackCelebration(
+        festivalChanged: festivalChanged,
+        termChanged: termChanged,
+        zodiacChanged: zodiacChanged,
+      );
+    }
   }
 
   @override
@@ -126,8 +185,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _celebrationTimer?.cancel();
     midnightTimer?.cancel();
     countdownTimer?.cancel();
+    _fireworks.dispose();
     fade.dispose();
     super.dispose();
   }
@@ -280,66 +341,96 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     );
   }
 
+  Widget _buildAnimatedTrack(_TrackKind kind, TrackInfo track) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 560),
+      switchInCurve: Curves.easeOutBack,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) {
+        final slide = Tween<Offset>(begin: const Offset(0.06, 0), end: Offset.zero).animate(animation);
+        final scale = Tween<double>(begin: 0.96, end: 1.0).animate(animation);
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: slide,
+            child: ScaleTransition(scale: scale, child: child),
+          ),
+        );
+      },
+      child: _TrackRow(
+        key: ValueKey('${kind.name}-${track.from}-${track.to}'),
+        kind: kind,
+        track: track,
+        now: now,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: AppColors.surface,
-        body: FadeTransition(
-          opacity: fade,
-          child: SafeArea(
-            child: Column(
-              children: [
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(22, 4, 22, 12),
-                    children: [
-                      _Hero(day: day, onOpenMonth: openMonthCalendar),
-                      const SizedBox(height: 2),
-                      _LunarBlock(day: day),
-                      const SizedBox(height: 8),
-                      _TrackRow(kind: _TrackKind.festival, track: day.festival, now: now),
-                      const SizedBox(height: 6),
-                      _TrackRow(kind: _TrackKind.term, track: day.term, now: now),
-                      const SizedBox(height: 6),
-                      _TrackRow(kind: _TrackKind.zodiac, track: day.zodiac, now: now),
-                      if (ready)
-                        AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 320),
-                          switchInCurve: Curves.easeOutCubic,
-                          switchOutCurve: Curves.easeInCubic,
-                          transitionBuilder: (child, animation) {
-                            final offset = Tween<Offset>(begin: const Offset(0, 0.04), end: Offset.zero).animate(animation);
-                            return FadeTransition(
-                              opacity: animation,
-                              child: SlideTransition(position: offset, child: child),
-                            );
-                          },
-                          child: showQuote
-                              ? _QuotePanel(
-                                  key: const ValueKey('quote'),
-                                  quote: quote,
-                                  onAdd: addTodo,
-                                  onTripleTap: openQuoteManager,
-                                )
-                              : _TodoPanel(key: const ValueKey('todo'), todos: todos, onAdd: addTodo, onToggle: toggleTodo),
-                        ),
-                    ],
-                  ),
+        body: Stack(
+          children: [
+            FadeTransition(
+              opacity: fade,
+              child: SafeArea(
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.fromLTRB(22, 4, 22, 12),
+                        children: [
+                          _Hero(day: day, onOpenMonth: openMonthCalendar),
+                          const SizedBox(height: 2),
+                          _LunarBlock(day: day),
+                          const SizedBox(height: 8),
+                          _buildAnimatedTrack(_TrackKind.festival, day.festival),
+                          const SizedBox(height: 6),
+                          _buildAnimatedTrack(_TrackKind.term, day.term),
+                          const SizedBox(height: 6),
+                          _buildAnimatedTrack(_TrackKind.zodiac, day.zodiac),
+                          if (ready)
+                            AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 320),
+                              switchInCurve: Curves.easeOutCubic,
+                              switchOutCurve: Curves.easeInCubic,
+                              transitionBuilder: (child, animation) {
+                                final offset = Tween<Offset>(begin: const Offset(0, 0.04), end: Offset.zero).animate(animation);
+                                return FadeTransition(
+                                  opacity: animation,
+                                  child: SlideTransition(position: offset, child: child),
+                                );
+                              },
+                              child: showQuote
+                                  ? _QuotePanel(
+                                      key: const ValueKey('quote'),
+                                      quote: quote,
+                                      onAdd: addTodo,
+                                      onTripleTap: openQuoteManager,
+                                    )
+                                  : _TodoPanel(key: const ValueKey('todo'), todos: todos, onAdd: addTodo, onToggle: toggleTodo),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 18, top: 8),
+                      child: _SurpriseActionButton(
+                        onTap: openRandomSurprisePage,
+                        onLongPress: handleSurpriseLongPress,
+                        onSwipeLeft: () => openSurprisePage(appSettings.leftSwipePage),
+                        onSwipeRight: () => openSurprisePage(appSettings.rightSwipePage),
+                      ),
+                    ),
+                  ],
                 ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 18, top: 8),
-                  child: _SurpriseActionButton(
-                    onTap: openRandomSurprisePage,
-                    onLongPress: handleSurpriseLongPress,
-                    onSwipeLeft: () => openSurprisePage(appSettings.leftSwipePage),
-                    onSwipeRight: () => openSurprisePage(appSettings.rightSwipePage),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
+            Positioned.fill(child: FireworksOverlay(controller: _fireworks)),
+          ],
         ),
       ),
     );
@@ -1273,7 +1364,7 @@ String _formatCountdown(DateTime target, DateTime now) {
 }
 
 class _TrackRow extends StatelessWidget {
-  const _TrackRow({required this.kind, required this.track, required this.now});
+  const _TrackRow({super.key, required this.kind, required this.track, required this.now});
   final _TrackKind kind;
   final TrackInfo track;
   final DateTime now;

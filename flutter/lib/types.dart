@@ -113,6 +113,7 @@ class TrackInfo {
     required this.progress,
     required this.toDate,
     required this.toMeta,
+    this.isTransitionDay = false,
     this.fromExtra,
     this.extra,
   });
@@ -124,6 +125,7 @@ class TrackInfo {
   final double progress;
   final DateTime toDate;
   final String toMeta;
+  final bool isTransitionDay;
   final String? fromExtra;
   final String? extra;
 }
