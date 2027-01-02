@@ -4,7 +4,11 @@
 
 ## 文件与 Artboard 命名对照
 
-### 1. 跑动小人（`walker.riv`）
+### 1. 主标题「数日子」（`title.riv`）
+- 文件路径：`assets/rive/title.riv`
+- Artboard：`title`（推荐尺寸约 `96×34`，配置默认自动播放状态机或时间轴）
+
+### 2. 跑动小人（`walker.riv`）
 - 文件路径：`assets/rive/walker.riv`
 - Artboard：`walker`（配置默认自动循环播放的状态机或时间轴）
 

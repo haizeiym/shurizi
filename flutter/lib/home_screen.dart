@@ -464,51 +464,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 }
 
-class _Hero extends StatefulWidget {
+class _Hero extends StatelessWidget {
   const _Hero({required this.day, required this.onOpenMonth});
   final DayInfo day;
   final VoidCallback onOpenMonth;
 
   @override
-  State<_Hero> createState() => _HeroState();
-}
-
-class _HeroState extends State<_Hero> with SingleTickerProviderStateMixin {
-  static const _titleChars = ['数', '日', '子'];
-  late final AnimationController _titleMotion;
-
-  @override
-  void initState() {
-    super.initState();
-    _titleMotion = AnimationController(vsync: this, duration: const Duration(milliseconds: 4200))..repeat();
-  }
-
-  @override
-  void dispose() {
-    _titleMotion.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final day = widget.day;
     final yearDigits = '${day.year}'.split('');
-    final titleWidgets = [
-      for (final ch in _titleChars)
-        Text(
-          ch,
-          style: TextStyle(
-            fontFamily: AppFonts.display,
-            fontSize: 28,
-            height: 1.05,
-            color: AppColors.onSurface,
-          ),
-        ),
-    ];
-    final staticDigits = [
-      for (var i = 0; i < yearDigits.length; i += 1)
-        _YearFlipDigit(digit: yearDigits[i], isLast: i == yearDigits.length - 1),
-    ];
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -520,50 +483,25 @@ class _HeroState extends State<_Hero> with SingleTickerProviderStateMixin {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  RepaintBoundary(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (var i = 0; i < titleWidgets.length; i += 1)
-                          AnimatedBuilder(
-                            animation: _titleMotion,
-                            child: titleWidgets[i],
-                            builder: (context, child) {
-                              final phase = _titleMotion.value * math.pi * 2;
-                              return Transform.translate(
-                                offset: Offset(0, math.sin(phase - i * 0.85) * 1.5),
-                                child: child,
-                              );
-                            },
-                          ),
-                      ],
+                  SizedBox(
+                    height: 34,
+                    child: RiveAnimationSlot(
+                      spec: titleRiveSpec,
+                      fallback: const _RhythmicTitleText(),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  // 翻页日历计数纸签风格的年份牌，静态预构建，仅末位做轻量位移，零重建更流畅
                   Padding(
                     padding: const EdgeInsets.only(bottom: 2),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        for (var i = 0; i < staticDigits.length; i += 1) ...[
+                        for (var i = 0; i < yearDigits.length; i += 1) ...[
                           if (i > 0) const SizedBox(width: 2.5),
-                          if (i == staticDigits.length - 1)
-                            RepaintBoundary(
-                              child: AnimatedBuilder(
-                                animation: _titleMotion,
-                                child: staticDigits[i],
-                                builder: (context, child) {
-                                  final pulse = (math.sin(_titleMotion.value * math.pi * 2) + 1) * 0.5;
-                                  return Transform.translate(
-                                    offset: Offset(0, -pulse * 1.2),
-                                    child: child,
-                                  );
-                                },
-                              ),
-                            )
-                          else
-                            staticDigits[i],
+                          _YearFlipDigit(
+                            digit: yearDigits[i],
+                            isLast: i == yearDigits.length - 1,
+                          ),
                         ],
                       ],
                     ),
@@ -584,7 +522,7 @@ class _HeroState extends State<_Hero> with SingleTickerProviderStateMixin {
           borderRadius: BorderRadius.circular(16),
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
-            onTap: widget.onOpenMonth,
+            onTap: onOpenMonth,
             child: Container(
               constraints: const BoxConstraints(minWidth: 66, minHeight: 54),
               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
@@ -622,6 +560,90 @@ class _HeroState extends State<_Hero> with SingleTickerProviderStateMixin {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _RhythmicTitleText extends StatefulWidget {
+  const _RhythmicTitleText();
+
+  @override
+  State<_RhythmicTitleText> createState() => _RhythmicTitleTextState();
+}
+
+class _RhythmicTitleTextState extends State<_RhythmicTitleText> with SingleTickerProviderStateMixin {
+  static const _chars = ['数', '日', '子'];
+  late final AnimationController _controller;
+  Timer? _pauseTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))
+      ..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) {
+          // 每次动作完成后静置停顿 2.8 秒，期间零重绘，随后再开启下一轮动作
+          _pauseTimer?.cancel();
+          _pauseTimer = Timer(const Duration(milliseconds: 2800), () {
+            if (mounted) _controller.forward(from: 0);
+          });
+        }
+      });
+    // 进场稍作停顿后开始第一轮动作
+    _pauseTimer = Timer(const Duration(milliseconds: 600), () {
+      if (mounted) _controller.forward(from: 0);
+    });
+  }
+
+  @override
+  void dispose() {
+    _pauseTimer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textStyle = TextStyle(
+      fontFamily: AppFonts.display,
+      fontSize: 28,
+      height: 1.05,
+      color: AppColors.onSurface,
+    );
+    final staticChars = [
+      for (final ch in _chars) Text(ch, style: textStyle),
+    ];
+
+    return RepaintBoundary(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (var i = 0; i < staticChars.length; i += 1)
+            AnimatedBuilder(
+              animation: _controller,
+              child: staticChars[i],
+              builder: (context, child) {
+                final start = i * 0.18;
+                final end = start + 0.56;
+                final t = _controller.value;
+                if (t <= start || t >= end) return child!;
+                final local = (t - start) / (end - start);
+                final wave = math.sin(local * math.pi);
+                final lift = -wave * 4.2;
+                final scale = 1.0 + wave * 0.06;
+                return Transform.translate(
+                  offset: Offset(0, lift),
+                  child: Transform.scale(
+                    scale: scale,
+                    alignment: Alignment.bottomCenter,
+                    child: child,
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
     );
   }
 }
@@ -712,6 +734,10 @@ class _MonthCalendarDialogState extends State<_MonthCalendarDialog> {
     displayYear = widget.year;
     displayMonth = widget.month;
     _getMonthDays(displayYear, displayMonth);
+    if (displayYear == widget.today.year && displayMonth == widget.today.month) {
+      selectedDate = DateTime(widget.today.year, widget.today.month, widget.today.day);
+      _getDayDetail(selectedDate!);
+    }
   }
 
   List<MonthDayCell> _getMonthDays(int year, int month) {
@@ -2371,6 +2397,7 @@ class _QuotePanelState extends State<_QuotePanel> {
             const SizedBox(height: 16),
             _BalancedQuoteText(
               text: widget.quote.text,
+              singleLine: widget.quote.singleLine,
               style: TextStyle(fontFamily: AppFonts.display, fontSize: 23, height: 36 / 23, color: AppColors.onSurface),
             ),
           ],
@@ -2381,10 +2408,15 @@ class _QuotePanelState extends State<_QuotePanel> {
 }
 
 class _BalancedQuoteText extends StatelessWidget {
-  const _BalancedQuoteText({required this.text, required this.style});
+  const _BalancedQuoteText({
+    required this.text,
+    required this.style,
+    this.singleLine = false,
+  });
 
   final String text;
   final TextStyle style;
+  final bool singleLine;
 
   static List<String> _splitClauses(String input) {
     final matches = RegExp(r'[^，。；：、？！\n]+[，。；：、？！]*[”」』》）]*').allMatches(input);
@@ -2394,7 +2426,6 @@ class _BalancedQuoteText extends StatelessWidget {
     ];
     if (raw.isEmpty) return [input];
 
-    // 将末尾带冒号的引导短语（如“月理：”）尽量或按自然断点保留，并将孤立闭合标点吸附到前一句
     final merged = <String>[];
     for (final part in raw) {
       if (merged.isNotEmpty && RegExp(r'^[，。；：、？！”」』》）]+$').hasMatch(part)) {
@@ -2418,26 +2449,36 @@ class _BalancedQuoteText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final clauses = _splitClauses(text);
     final direction = Directionality.of(context);
     final scaler = MediaQuery.textScalerOf(context);
+    final explicitLines = text.contains('\n')
+        ? text.split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty).toList()
+        : null;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxW = constraints.maxWidth;
-        final lines = <String>[];
-        var current = '';
-
-        for (final clause in clauses) {
-          final candidate = current.isEmpty ? clause : '$current$clause';
-          if (current.isEmpty || _measureWidth(candidate, direction, scaler) <= maxW) {
-            current = candidate;
-          } else {
-            lines.add(current);
-            current = clause;
+        late final List<String> lines;
+        if (singleLine) {
+          lines = [text.replaceAll('\n', '').trim()];
+        } else if (explicitLines != null && explicitLines.isNotEmpty) {
+          // 尊重显式 \n 分行：每行严格保持整句不拆行
+          lines = explicitLines;
+        } else {
+          final clauses = _splitClauses(text);
+          lines = <String>[];
+          var current = '';
+          for (final clause in clauses) {
+            final candidate = current.isEmpty ? clause : '$current$clause';
+            if (current.isEmpty || _measureWidth(candidate, direction, scaler) <= maxW) {
+              current = candidate;
+            } else {
+              lines.add(current);
+              current = clause;
+            }
           }
+          if (current.isNotEmpty) lines.add(current);
         }
-        if (current.isNotEmpty) lines.add(current);
 
         return Column(
           mainAxisSize: MainAxisSize.min,

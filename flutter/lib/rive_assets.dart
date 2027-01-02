@@ -10,6 +10,7 @@ class RiveAssetSpec {
 }
 
 const walkerRiveSpec = RiveAssetSpec(asset: 'assets/rive/walker.riv', artboard: 'walker');
+const titleRiveSpec = RiveAssetSpec(asset: 'assets/rive/title.riv', artboard: 'title');
 
 const _festivalArtboards = <String, String>{
   '元旦': 'yuandan',

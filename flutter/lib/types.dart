@@ -66,6 +66,7 @@ class Quote {
     required this.schoolName,
     required this.text,
     required this.cite,
+    this.singleLine = false,
     this.id,
     this.sourceUrl,
   });
@@ -73,6 +74,7 @@ class Quote {
   final String schoolName;
   final String text;
   final String cite;
+  final bool singleLine;
   final String? id;
   final String? sourceUrl;
 
