@@ -224,11 +224,21 @@ const _trackNodeThemes = <String, TrackNodeTheme>{
 
 TrackNodeTheme trackNodeTheme(String name, {required TrackNodeTheme fallback}) {
   final base = _trackNodeThemes[name] ?? fallback;
-  // 保留节点自身特色的同时，融入当前主题基调，使轨道背景与文字随主题自然联动
+  // 提升背景与强调色鲜活度，同时轻柔融入当前 App 主题基调
+  final hslBg = HSLColor.fromColor(Color.lerp(base.bg, AppColors.primaryContainer, 0.24)!);
+  final vividBg = hslBg
+      .withSaturation((hslBg.saturation + 0.16).clamp(0.24, 0.72))
+      .withLightness(hslBg.lightness.clamp(0.84, 0.92))
+      .toColor();
+  final hslAccent = HSLColor.fromColor(Color.lerp(base.accent, AppColors.primary, 0.22)!);
+  final vividAccent = hslAccent
+      .withSaturation((hslAccent.saturation + 0.14).clamp(0.42, 0.85))
+      .withLightness(hslAccent.lightness.clamp(0.36, 0.50))
+      .toColor();
   return TrackNodeTheme(
-    bg: Color.lerp(base.bg, AppColors.primaryContainer, 0.32)!,
-    ink: Color.lerp(base.ink, AppColors.primary, 0.28)!,
-    accent: Color.lerp(base.accent, AppColors.primary, 0.30)!,
+    bg: vividBg,
+    ink: Color.lerp(base.ink, AppColors.primary, 0.20)!,
+    accent: vividAccent,
   );
 }
 

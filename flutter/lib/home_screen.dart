@@ -1159,11 +1159,11 @@ class _TrackRow extends StatelessWidget {
     };
     final fromTheme = trackNodeTheme(track.from, fallback: fallback);
     final toTheme = trackNodeTheme(track.to, fallback: fallback);
-    // 左侧融入暖纸底色与低饱和灰棕，营造“已流逝时光”的褪色感；右侧保持鲜活饱满，形成由旧渐新的自然过渡
-    final fadedFromBg = Color.lerp(AppColors.surface, fromTheme.bg, 0.62)!;
-    final midBg = Color.lerp(fadedFromBg, toTheme.bg, 0.5)!;
-    final fadedFromInk = Color.lerp(fromTheme.ink, AppColors.onVariant, 0.42)!;
-    final fadedFromAccent = Color.lerp(fromTheme.accent, AppColors.onVariant, 0.38)!;
+    // 左侧保留轻微时间流逝感，右侧饱满鲜活，整体提升色彩对比与通透度
+    final fadedFromBg = Color.lerp(AppColors.surface, fromTheme.bg, 0.72)!;
+    final midBg = Color.lerp(fadedFromBg, toTheme.bg, 0.52)!;
+    final fadedFromInk = Color.lerp(fromTheme.ink, AppColors.onVariant, 0.36)!;
+    final fadedFromAccent = Color.lerp(fromTheme.accent, AppColors.onVariant, 0.30)!;
     final activeInk = Color.lerp(fadedFromInk, toTheme.ink, track.progress)!;
 
     final category = switch (kind) {
@@ -1183,160 +1183,382 @@ class _TrackRow extends StatelessWidget {
     final showFromRest = kind == _TrackKind.festival && track.fromExtra != null;
     final showToRest = kind == _TrackKind.festival && track.extra != null;
 
-    return Container(
-      constraints: const BoxConstraints(minHeight: 62),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        gradient: LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [fadedFromBg, midBg, toTheme.bg],
-          stops: const [0.0, 0.5, 1.0],
+    return RepaintBoundary(
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 66),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          gradient: LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: [fadedFromBg, midBg, toTheme.bg],
+            stops: const [0.0, 0.48, 1.0],
+          ),
+          border: Border.all(
+            color: toTheme.accent.withValues(alpha: 0.22),
+            width: 0.9,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: toTheme.accent.withValues(alpha: 0.12),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
         ),
-      ),
-      clipBehavior: Clip.hardEdge,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 60,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  track.fromMeta,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: 10,
-                    height: 1.1,
-                    color: fadedFromInk.withValues(alpha: 0.52),
+        clipBehavior: Clip.hardEdge,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Positioned.fill(
+              child: _TrackAtmosphereLayer(
+                kind: kind,
+                startColor: fadedFromAccent,
+                endColor: toTheme.accent,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 60,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          track.fromMeta,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 10,
+                            height: 1.1,
+                            color: fadedFromInk.withValues(alpha: 0.56),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          track.from,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: AppFonts.display,
+                            fontSize: 15,
+                            height: 1.15,
+                            fontWeight: FontWeight.w500,
+                            color: fadedFromInk.withValues(alpha: 0.78),
+                          ),
+                        ),
+                        if (showFromRest) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            track.fromExtra!,
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 10,
+                              height: 1.1,
+                              fontWeight: FontWeight.w500,
+                              color: fadedFromAccent.withValues(alpha: 0.7),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  track.from,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: AppFonts.display,
-                    fontSize: 15,
-                    height: 1.15,
-                    fontWeight: FontWeight.w500,
-                    color: fadedFromInk.withValues(alpha: 0.72),
+                  const SizedBox(width: 4),
+                  Container(
+                    width: 30,
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.34),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Opacity(
+                      opacity: 0.62,
+                      child: SizedBox(width: 24, height: 24, child: FittedBox(child: leftIcon)),
+                    ),
                   ),
-                ),
-                if (showFromRest) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    track.fromExtra!,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 10,
-                      height: 1.1,
-                      fontWeight: FontWeight.w500,
-                      color: fadedFromAccent.withValues(alpha: 0.65),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _WalkingTrackProgress(
+                      kind: kind,
+                      progress: track.progress,
+                      label: centerLabel,
+                      startColor: fadedFromAccent,
+                      endColor: toTheme.accent,
+                      remainingTextColor: toTheme.ink,
+                      walkerColor: activeInk,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Container(
+                    width: 32,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.62),
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: toTheme.accent.withValues(alpha: 0.16),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: SizedBox(
+                      width: 25,
+                      height: 25,
+                      child: FittedBox(child: rightIcon),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  SizedBox(
+                    width: 60,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          track.toMeta,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 10,
+                            height: 1.1,
+                            color: toTheme.ink.withValues(alpha: 0.85),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          track.to,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.right,
+                          style: TextStyle(
+                            fontFamily: AppFonts.display,
+                            fontSize: 16,
+                            height: 1.15,
+                            fontWeight: FontWeight.w700,
+                            color: toTheme.ink,
+                          ),
+                        ),
+                        if (showToRest) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            track.extra!,
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 10,
+                              height: 1.1,
+                              fontWeight: FontWeight.w700,
+                              color: toTheme.accent,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ],
-              ],
+              ),
             ),
-          ),
-          const SizedBox(width: 4),
-          Container(
-            width: 30,
-            height: 30,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.28),
-              shape: BoxShape.circle,
-            ),
-            child: Opacity(
-              opacity: 0.55,
-              child: SizedBox(width: 24, height: 24, child: FittedBox(child: leftIcon)),
-            ),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: _WalkingTrackProgress(
-              progress: track.progress,
-              label: centerLabel,
-              startColor: fadedFromAccent,
-              endColor: toTheme.accent,
-              remainingTextColor: toTheme.ink,
-              walkerColor: activeInk,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Container(
-            width: 30,
-            height: 30,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.48),
-              shape: BoxShape.circle,
-            ),
-            child: SizedBox(
-              width: 24,
-              height: 24,
-              child: FittedBox(child: rightIcon),
-            ),
-          ),
-          const SizedBox(width: 4),
-          SizedBox(
-            width: 60,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  track.toMeta,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: 10,
-                    height: 1.1,
-                    color: toTheme.ink.withValues(alpha: 0.8),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  track.to,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                    fontFamily: AppFonts.display,
-                    fontSize: 16,
-                    height: 1.15,
-                    fontWeight: FontWeight.w600,
-                    color: toTheme.ink,
-                  ),
-                ),
-                if (showToRest) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    track.extra!,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 10,
-                      height: 1.1,
-                      fontWeight: FontWeight.w600,
-                      color: toTheme.accent,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
+class _TrackAtmosphereLayer extends StatefulWidget {
+  const _TrackAtmosphereLayer({
+    required this.kind,
+    required this.startColor,
+    required this.endColor,
+  });
+
+  final _TrackKind kind;
+  final Color startColor;
+  final Color endColor;
+
+  @override
+  State<_TrackAtmosphereLayer> createState() => _TrackAtmosphereLayerState();
+}
+
+class _TrackAtmosphereLayerState extends State<_TrackAtmosphereLayer> with SingleTickerProviderStateMixin {
+  late final AnimationController controller;
+
+  @override
+  void initState() {
+    super.initState();
+    final ms = switch (widget.kind) {
+      _TrackKind.festival => 3800,
+      _TrackKind.term => 4800,
+      _TrackKind.zodiac => 5600,
+    };
+    controller = AnimationController(vsync: this, duration: Duration(milliseconds: ms))..repeat();
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        return CustomPaint(
+          painter: _TrackAtmospherePainter(
+            kind: widget.kind,
+            t: controller.value,
+            startColor: widget.startColor,
+            endColor: widget.endColor,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _TrackAtmospherePainter extends CustomPainter {
+  const _TrackAtmospherePainter({
+    required this.kind,
+    required this.t,
+    required this.startColor,
+    required this.endColor,
+  });
+
+  final _TrackKind kind;
+  final double t;
+  final Color startColor;
+  final Color endColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // 顶部柔和光泽，增强通透与层次感
+    final sheen = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Colors.white.withValues(alpha: 0.32), Colors.white.withValues(alpha: 0.0)],
+      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height * 0.45));
+    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height * 0.45), sheen);
+
+    switch (kind) {
+      case _TrackKind.festival:
+        _paintFestivalSparks(canvas, size);
+      case _TrackKind.term:
+        _paintTermBreeze(canvas, size);
+      case _TrackKind.zodiac:
+        _paintZodiacCosmos(canvas, size);
+    }
+  }
+
+  void _paintFestivalSparks(Canvas canvas, Size size) {
+    // 节日礼花星火与暖光圆点，向上轻盈浮起并闪烁
+    const seeds = [0.14, 0.28, 0.43, 0.58, 0.72, 0.86];
+    for (var i = 0; i < seeds.length; i += 1) {
+      final p = (t + i * 0.17) % 1.0;
+      final x = size.width * seeds[i] + math.sin(p * math.pi * 2 + i) * 7;
+      final y = size.height * (0.92 - p * 0.84);
+      final alpha = math.sin(p * math.pi).clamp(0.0, 1.0) * 0.38;
+      final color = Color.lerp(startColor, endColor, seeds[i])!.withValues(alpha: alpha);
+      final r = 2.0 + (i % 3) * 0.9;
+      canvas.drawCircle(Offset(x, y), r, Paint()..color = color);
+      if (i.isEven) {
+        final starPaint = Paint()
+          ..color = color
+          ..strokeWidth = 1.1
+          ..strokeCap = StrokeCap.round;
+        canvas.drawLine(Offset(x - r * 1.6, y), Offset(x + r * 1.6, y), starPaint);
+        canvas.drawLine(Offset(x, y - r * 1.6), Offset(x, y + r * 1.6), starPaint);
+      }
+    }
+  }
+
+  void _paintTermBreeze(Canvas canvas, Size size) {
+    // 节气微风气韵流线 + 飘舞叶影
+    final phase = t * math.pi * 2;
+    final wavePaint = Paint()
+      ..color = endColor.withValues(alpha: 0.16)
+      ..strokeWidth = 1.4
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    for (var band = 0; band < 2; band += 1) {
+      final path = Path();
+      final baseY = size.height * (band == 0 ? 0.28 : 0.76);
+      for (var x = 0.0; x <= size.width; x += 14) {
+        final y = baseY + math.sin((x / size.width) * math.pi * 3 - phase + band * 1.6) * 4.2;
+        if (x == 0) {
+          path.moveTo(x, y);
+        } else {
+          path.lineTo(x, y);
+        }
+      }
+      canvas.drawPath(path, wavePaint);
+    }
+    for (var i = 0; i < 4; i += 1) {
+      final p = (t + i * 0.25) % 1.0;
+      final x = size.width * p;
+      final y = size.height * (0.22 + (i % 2) * 0.48) + math.sin(p * math.pi * 4 + i) * 5;
+      final alpha = math.sin(p * math.pi).clamp(0.0, 1.0) * 0.34;
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.rotate(math.sin(phase + i) * 0.6 + 0.4);
+      canvas.drawOval(const Rect.fromLTWH(-3.6, -1.8, 7.2, 3.6), Paint()..color = endColor.withValues(alpha: alpha));
+      canvas.restore();
+    }
+  }
+
+  void _paintZodiacCosmos(Canvas canvas, Size size) {
+    // 星座弧形星轨 + 闪烁星芒 + 斜向划过流星
+    final arcPaint = Paint()
+      ..color = endColor.withValues(alpha: 0.14)
+      ..strokeWidth = 1.1
+      ..style = PaintingStyle.stroke;
+    canvas.drawArc(
+      Rect.fromCenter(center: Offset(size.width * 0.52, size.height * 1.6), width: size.width * 0.92, height: size.height * 2.4),
+      math.pi * 1.12,
+      math.pi * 0.76,
+      false,
+      arcPaint,
+    );
+    const stars = [Offset(0.24, 0.24), Offset(0.41, 0.78), Offset(0.62, 0.22), Offset(0.76, 0.72), Offset(0.51, 0.45)];
+    for (var i = 0; i < stars.length; i += 1) {
+      final twinkle = 0.15 + 0.35 * ((math.sin(t * math.pi * 2 + i * 1.4) + 1) / 2);
+      final pt = Offset(size.width * stars[i].dx, size.height * stars[i].dy);
+      canvas.drawCircle(pt, 1.5 + (i % 2) * 0.7, Paint()..color = endColor.withValues(alpha: twinkle));
+    }
+    // 周期性划过的轻盈流星
+    final meteorT = (t * 1.4) % 1.0;
+    if (meteorT < 0.45) {
+      final mp = meteorT / 0.45;
+      final head = Offset(size.width * (0.22 + mp * 0.56), size.height * (0.14 + mp * 0.55));
+      final tail = Offset(head.dx - 24, head.dy - 9);
+      final fade = math.sin(mp * math.pi).clamp(0.0, 1.0) * 0.52;
+      final meteorPaint = Paint()
+        ..shader = LinearGradient(
+          colors: [endColor.withValues(alpha: 0), endColor.withValues(alpha: fade)],
+        ).createShader(Rect.fromPoints(tail, head))
+        ..strokeWidth = 1.6
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(tail, head, meteorPaint);
+      canvas.drawCircle(head, 1.8, Paint()..color = Colors.white.withValues(alpha: fade));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _TrackAtmospherePainter oldDelegate) {
+    return oldDelegate.t != t || oldDelegate.kind != kind || oldDelegate.startColor != startColor || oldDelegate.endColor != endColor;
+  }
+}
+
 class _WalkingTrackProgress extends StatefulWidget {
   const _WalkingTrackProgress({
+    required this.kind,
     required this.progress,
     required this.label,
     required this.startColor,
@@ -1345,6 +1567,7 @@ class _WalkingTrackProgress extends StatefulWidget {
     required this.walkerColor,
   });
 
+  final _TrackKind kind;
   final double progress;
   final String label;
   final Color startColor;
@@ -1357,32 +1580,37 @@ class _WalkingTrackProgress extends StatefulWidget {
 }
 
 class _WalkingTrackProgressState extends State<_WalkingTrackProgress> with SingleTickerProviderStateMixin {
-  late final AnimationController walk;
+  late final AnimationController motion;
 
   @override
   void initState() {
     super.initState();
-    walk = AnimationController(vsync: this, duration: const Duration(milliseconds: 640))..repeat();
+    final periodMs = switch (widget.kind) {
+      _TrackKind.festival => 1100, // 欢跃冲刺 + 跳跃节拍
+      _TrackKind.term => 1350, // 迎风大步跨跃 + 披风摆动
+      _TrackKind.zodiac => 1500, // 踏星悬浮滑翔
+    };
+    motion = AnimationController(vsync: this, duration: Duration(milliseconds: periodMs))..repeat();
   }
 
   @override
   void dispose() {
-    walk.dispose();
+    motion.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final target = widget.progress.clamp(0.08, 1.0);
-    const totalHeight = 50.0;
+    const totalHeight = 54.0;
     const barHeight = 16.0;
-    const barTop = (totalHeight - barHeight) / 2;
-    const walkerWidth = 16.0;
-    const walkerHeight = 18.0;
+    const barTop = (totalHeight - barHeight) / 2 + 2;
+    const walkerWidth = 24.0;
+    const walkerHeight = 22.0;
 
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.08, end: target),
-      duration: const Duration(milliseconds: 680),
+      duration: const Duration(milliseconds: 760),
       curve: Curves.easeOutCubic,
       builder: (context, value, _) {
         return SizedBox(
@@ -1394,7 +1622,7 @@ class _WalkingTrackProgressState extends State<_WalkingTrackProgress> with Singl
               final remainingWidth = width - fillWidth;
               final minLabelWidth = widget.label.contains(':') ? 54.0 : 40.0;
               final showInRemaining = remainingWidth >= minLabelWidth;
-              final walkerLeft = (fillWidth - walkerWidth * 0.55).clamp(0.0, (width - walkerWidth).clamp(0.0, width));
+              final walkerLeft = (fillWidth - walkerWidth * 0.62).clamp(0.0, (width - walkerWidth).clamp(0.0, width));
 
               return Stack(
                 clipBehavior: Clip.none,
@@ -1412,8 +1640,8 @@ class _WalkingTrackProgressState extends State<_WalkingTrackProgress> with Singl
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
                                 colors: [
-                                  widget.startColor.withValues(alpha: 0.14),
-                                  widget.endColor.withValues(alpha: 0.16),
+                                  widget.startColor.withValues(alpha: 0.16),
+                                  widget.endColor.withValues(alpha: 0.22),
                                 ],
                               ),
                             ),
@@ -1426,8 +1654,8 @@ class _WalkingTrackProgressState extends State<_WalkingTrackProgress> with Singl
                                 borderRadius: BorderRadius.circular(999),
                                 gradient: LinearGradient(
                                   colors: [
-                                    widget.startColor.withValues(alpha: 0.85),
-                                    Color.lerp(widget.startColor, widget.endColor, value)!.withValues(alpha: 0.92),
+                                    widget.startColor.withValues(alpha: 0.90),
+                                    Color.lerp(widget.startColor, widget.endColor, value)!,
                                   ],
                                 ),
                               ),
@@ -1450,7 +1678,7 @@ class _WalkingTrackProgressState extends State<_WalkingTrackProgress> with Singl
                                     height: 1,
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: 0.3,
-                                    color: widget.remainingTextColor.withValues(alpha: 0.9),
+                                    color: widget.remainingTextColor.withValues(alpha: 0.94),
                                   ),
                                 ),
                               ),
@@ -1489,12 +1717,14 @@ class _WalkingTrackProgressState extends State<_WalkingTrackProgress> with Singl
                     child: RiveAnimationSlot(
                       spec: walkerRiveSpec,
                       fallback: AnimatedBuilder(
-                        animation: walk,
+                        animation: motion,
                         builder: (context, _) {
                           return CustomPaint(
-                            painter: _WalkerPainter(
-                              phase: walk.value * math.pi * 2,
+                            painter: _DynamicRunnerPainter(
+                              kind: widget.kind,
+                              t: motion.value,
                               color: widget.walkerColor,
+                              accent: widget.endColor,
                             ),
                           );
                         },
@@ -1511,68 +1741,202 @@ class _WalkingTrackProgressState extends State<_WalkingTrackProgress> with Singl
   }
 }
 
-class _WalkerPainter extends CustomPainter {
-  const _WalkerPainter({required this.phase, required this.color});
+class _DynamicRunnerPainter extends CustomPainter {
+  const _DynamicRunnerPainter({
+    required this.kind,
+    required this.t,
+    required this.color,
+    required this.accent,
+  });
 
-  final double phase;
+  final _TrackKind kind;
+  final double t;
   final Color color;
+  final Color accent;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final swing = math.sin(phase);
-    final bob = -swing.abs() * 1.1;
+    switch (kind) {
+      case _TrackKind.festival:
+        _paintFestivalSprinter(canvas, size);
+      case _TrackKind.term:
+        _paintTermLeaper(canvas, size);
+      case _TrackKind.zodiac:
+        _paintZodiacStarGlider(canvas, size);
+    }
+  }
 
-    final stroke = Paint()
+  // 1. 节日轨道：冲刺奔跑 + 周期性欢呼腾跃（双手高举挥舞 + 速度残影）
+  void _paintFestivalSprinter(Canvas canvas, Size size) {
+    final stride = math.sin(t * math.pi * 4);
+    // 后半拍蓄力欢跃腾空
+    final jumpPhase = t > 0.6 ? math.sin(((t - 0.6) / 0.4) * math.pi) : 0.0;
+    final lift = jumpPhase * 4.2 + stride.abs() * 1.1;
+
+    final cx = size.width * 0.56;
+    final head = Offset(cx + 2.2, 4.6 - lift * 0.65);
+    final shoulder = Offset(cx + 1.2, 8.2 - lift * 0.65);
+    final hip = Offset(cx - 1.2, 13.6 - lift * 0.6);
+    final groundY = size.height - 1.2;
+
+    // 速度感弧线残影
+    final trail = Paint()
+      ..color = accent.withValues(alpha: 0.42)
+      ..strokeWidth = 1.2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset(cx - 9.5, shoulder.dy + 1), Offset(cx - 4.5, shoulder.dy + 1), trail);
+    canvas.drawLine(Offset(cx - 8.0, hip.dy - 1), Offset(cx - 3.8, hip.dy - 1), trail);
+
+    final bodyPaint = Paint()
       ..color = color
-      ..strokeWidth = 1.8
+      ..strokeWidth = 2.0
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
-    final fill = Paint()..color = color;
 
-    final cx = size.width * 0.5;
-    final headY = 4.2 + bob;
-    final shoulderY = 7.4 + bob;
-    final hipY = 12.8 + bob;
-    final footBaseY = size.height - 1.2;
+    canvas.drawCircle(head, 2.4, Paint()..color = color);
+    canvas.drawLine(shoulder, hip, bodyPaint);
 
-    // 头部
-    canvas.drawCircle(Offset(cx + 0.6, headY), 2.3, fill);
-    // 躯干（微向前倾）
-    canvas.drawLine(Offset(cx + 0.4, shoulderY), Offset(cx - 0.4, hipY), stroke);
+    // 跳跃时高举双手欢呼，奔跑时大幅甩臂
+    final armPaint = Paint()
+      ..color = color
+      ..strokeWidth = 1.65
+      ..strokeCap = StrokeCap.round;
+    if (jumpPhase > 0.2) {
+      canvas.drawLine(shoulder, Offset(shoulder.dx + 4.8, shoulder.dy - 4.2 * jumpPhase), armPaint);
+      canvas.drawLine(shoulder, Offset(shoulder.dx - 3.8, shoulder.dy - 3.6 * jumpPhase), armPaint);
+    } else {
+      final armSwing = stride * 4.4;
+      canvas.drawLine(shoulder, Offset(shoulder.dx + 1.4 + armSwing, shoulder.dy + 3.4 - armSwing.abs() * 0.3), armPaint);
+      canvas.drawLine(shoulder, Offset(shoulder.dx - 0.6 - armSwing, shoulder.dy + 3.6), armPaint);
+    }
 
-    // 前后摆动的手臂
-    final armDx = swing * 3.2;
-    canvas.drawLine(
-      Offset(cx + 0.3, shoulderY + 0.8),
-      Offset(cx + 0.6 + armDx, shoulderY + 4.4),
-      stroke..strokeWidth = 1.5,
+    // 屈膝大跨步双腿
+    final legPaint = Paint()
+      ..color = color
+      ..strokeWidth = 1.85
+      ..strokeCap = StrokeCap.round;
+    final legSwing = stride * 5.0;
+    final frontKnee = Offset(hip.dx + 2.2 + legSwing * 0.55, hip.dy + 2.6 - lift * 0.35);
+    final frontFoot = Offset(hip.dx + 1.2 + legSwing, groundY - lift * 0.55 - (stride > 0 ? stride * 2.0 : 0));
+    final backKnee = Offset(hip.dx - 1.2 - legSwing * 0.45, hip.dy + 2.8 - lift * 0.25);
+    final backFoot = Offset(hip.dx - 2.6 - legSwing, groundY - lift * 0.45 - (stride < 0 ? -stride * 2.2 : 0));
+    canvas.drawLine(hip, frontKnee, legPaint);
+    canvas.drawLine(frontKnee, frontFoot, legPaint);
+    canvas.drawLine(hip, backKnee, legPaint);
+    canvas.drawLine(backKnee, backFoot, legPaint);
+  }
+
+  // 2. 节气轨道：迎风披风旅人（蓄力跨跃 + 飘扬长巾 + 脚下微风）
+  void _paintTermLeaper(Canvas canvas, Size size) {
+    final phase = t * math.pi * 2;
+    final leap = math.sin(phase).abs();
+    final stride = math.cos(phase);
+    final lift = leap * 3.2;
+
+    final cx = size.width * 0.58;
+    final head = Offset(cx + 1.8, 4.8 - lift * 0.65);
+    final shoulder = Offset(cx + 0.8, 8.2 - lift * 0.65);
+    final hip = Offset(cx - 1.4, 13.6 - lift * 0.55);
+    final groundY = size.height - 1.2;
+
+    // 随风波浪翻飞的长围巾/披风
+    final scarfWave = math.sin(phase * 2) * 2.6;
+    final scarf = Path()
+      ..moveTo(shoulder.dx - 0.5, shoulder.dy + 0.4)
+      ..quadraticBezierTo(shoulder.dx - 5.2, shoulder.dy - 1.2 + scarfWave * 0.5, shoulder.dx - 9.8, shoulder.dy + 1.4 - scarfWave);
+    canvas.drawPath(
+      scarf,
+      Paint()
+        ..color = accent
+        ..strokeWidth = 2.1
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke,
     );
-    canvas.drawLine(
-      Offset(cx + 0.3, shoulderY + 0.8),
-      Offset(cx + 0.2 - armDx, shoulderY + 4.4),
-      stroke..strokeWidth = 1.5,
-    );
 
-    // 交替迈步的双腿
-    final legDx = swing * 3.8;
-    final frontLift = swing > 0 ? swing * 1.4 : 0.0;
-    final backLift = swing < 0 ? -swing * 1.4 : 0.0;
-    stroke.strokeWidth = 1.7;
-    canvas.drawLine(
-      Offset(cx - 0.4, hipY),
-      Offset(cx - 0.2 + legDx, footBaseY - frontLift),
-      stroke,
-    );
-    canvas.drawLine(
-      Offset(cx - 0.4, hipY),
-      Offset(cx - 0.2 - legDx, footBaseY - backLift),
-      stroke,
+    final bodyPaint = Paint()
+      ..color = color
+      ..strokeWidth = 1.9
+      ..strokeCap = StrokeCap.round;
+    canvas.drawCircle(head, 2.3, Paint()..color = color);
+    canvas.drawLine(shoulder, hip, bodyPaint);
+
+    // 舒展平衡双臂
+    final armPaint = Paint()
+      ..color = color
+      ..strokeWidth = 1.55
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(shoulder, Offset(shoulder.dx + 4.4, shoulder.dy + 1.2 - leap * 2.2), armPaint);
+    canvas.drawLine(shoulder, Offset(shoulder.dx - 3.6, shoulder.dy + 2.8 + stride * 1.4), armPaint);
+
+    // 跨跃步态
+    final legPaint = Paint()
+      ..color = color
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(hip, Offset(hip.dx + 4.8 * stride + 1.5, groundY - lift * 0.6), legPaint);
+    canvas.drawLine(hip, Offset(hip.dx - 4.4 * stride - 1.0, groundY - lift * 0.45), legPaint);
+
+    // 脚下气流弧线
+    canvas.drawArc(
+      Rect.fromLTWH(cx - 10, groundY - 3.4, 9, 3.6),
+      0.2,
+      2.4,
+      false,
+      Paint()
+        ..color = accent.withValues(alpha: 0.48)
+        ..strokeWidth = 1.2
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round,
     );
   }
 
+  // 3. 星座轨道：踏星凌空滑翔（悬浮起伏 + 前扑双臂 + 闪烁星尘尾迹）
+  void _paintZodiacStarGlider(Canvas canvas, Size size) {
+    final phase = t * math.pi * 2;
+    final hover = math.sin(phase) * 2.6;
+    final kick = math.sin(phase * 2) * 2.4;
+
+    final cx = size.width * 0.60;
+    final head = Offset(cx + 3.4, 6.2 + hover);
+    final shoulder = Offset(cx + 1.2, 8.6 + hover);
+    final hip = Offset(cx - 3.2, 12.2 + hover * 0.9);
+
+    // 三颗闪烁渐隐星尘尾迹
+    for (var i = 0; i < 3; i += 1) {
+      final alpha = (0.75 - i * 0.22) * (0.65 + 0.35 * math.sin(phase + i * 1.3));
+      final sx = hip.dx - 3.2 - i * 3.1;
+      final sy = hip.dy + 1.8 + math.sin(phase + i) * 1.4;
+      canvas.drawCircle(Offset(sx, sy), 1.8 - i * 0.35, Paint()..color = accent.withValues(alpha: alpha.clamp(0.15, 0.9)));
+    }
+
+    final bodyPaint = Paint()
+      ..color = color
+      ..strokeWidth = 1.9
+      ..strokeCap = StrokeCap.round;
+    canvas.drawCircle(head, 2.3, Paint()..color = color);
+    // 前倾滑翔身姿
+    canvas.drawLine(shoulder, hip, bodyPaint);
+
+    // 前伸与后展双臂
+    final armPaint = Paint()
+      ..color = color
+      ..strokeWidth = 1.55
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(shoulder, Offset(shoulder.dx + 5.2, shoulder.dy - 1.6 - hover * 0.3), armPaint);
+    canvas.drawLine(shoulder, Offset(shoulder.dx - 1.8, shoulder.dy + 3.4), armPaint);
+
+    // 凌空交替轻踢双腿
+    final legPaint = Paint()
+      ..color = color
+      ..strokeWidth = 1.75
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(hip, Offset(hip.dx - 4.2, hip.dy + 3.6 + kick * 0.6), legPaint);
+    canvas.drawLine(hip, Offset(hip.dx - 1.8, hip.dy + 5.0 - kick * 0.6), legPaint);
+  }
+
   @override
-  bool shouldRepaint(covariant _WalkerPainter oldDelegate) {
-    return oldDelegate.phase != phase || oldDelegate.color != color;
+  bool shouldRepaint(covariant _DynamicRunnerPainter oldDelegate) {
+    return oldDelegate.t != t || oldDelegate.kind != kind || oldDelegate.color != color || oldDelegate.accent != accent;
   }
 }
 
