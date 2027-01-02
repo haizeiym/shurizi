@@ -1,15 +1,82 @@
 import 'package:material_ui/material_ui.dart';
 
+class AppThemePreset {
+  const AppThemePreset({
+    required this.id,
+    required this.name,
+    required this.primary,
+    required this.onPrimary,
+    required this.primaryContainer,
+    required this.onPrimaryContainer,
+  });
+
+  final String id;
+  final String name;
+  final Color primary;
+  final Color onPrimary;
+  final Color primaryContainer;
+  final Color onPrimaryContainer;
+}
+
+const appThemePresets = <AppThemePreset>[
+  AppThemePreset(
+    id: 'cinnabar',
+    name: '朱砂棕',
+    primary: Color(0xFF7A3B2E),
+    onPrimary: Color(0xFFFFF8F3),
+    primaryContainer: Color(0xFFF3D2C6),
+    onPrimaryContainer: Color(0xFF3B140E),
+  ),
+  AppThemePreset(
+    id: 'pine',
+    name: '松烟青',
+    primary: Color(0xFF2F5D4E),
+    onPrimary: Color(0xFFF4FBF7),
+    primaryContainer: Color(0xFFD5E9DF),
+    onPrimaryContainer: Color(0xFF123026),
+  ),
+  AppThemePreset(
+    id: 'indigo',
+    name: '靛蓝墨',
+    primary: Color(0xFF2E4A7A),
+    onPrimary: Color(0xFFF5F8FF),
+    primaryContainer: Color(0xFFD6E2F5),
+    onPrimaryContainer: Color(0xFF142442),
+  ),
+  AppThemePreset(
+    id: 'amber',
+    name: '琥珀金',
+    primary: Color(0xFF8A5A1E),
+    onPrimary: Color(0xFFFFFAF2),
+    primaryContainer: Color(0xFFF3E2C6),
+    onPrimaryContainer: Color(0xFF3D2508),
+  ),
+];
+
+AppThemePreset themePresetById(String id) {
+  for (final item in appThemePresets) {
+    if (item.id == id) return item;
+  }
+  return appThemePresets.first;
+}
+
 class AppColors {
-  static const primary = Color(0xFF7A3B2E);
-  static const onPrimary = Color(0xFFFFF8F3);
-  static const primaryContainer = Color(0xFFF3D2C6);
-  static const onPrimaryContainer = Color(0xFF3B140E);
+  static Color primary = const Color(0xFF7A3B2E);
+  static Color onPrimary = const Color(0xFFFFF8F3);
+  static Color primaryContainer = const Color(0xFFF3D2C6);
+  static Color onPrimaryContainer = const Color(0xFF3B140E);
   static const surface = Color(0xFFF7F1E8);
   static const surfaceLow = Color(0xFFFFFAF4);
   static const onSurface = Color(0xFF241C16);
   static const onVariant = Color(0xFF6D6258);
   static const outline = Color(0xFFD8CBBD);
+
+  static void applyPreset(AppThemePreset preset) {
+    primary = preset.primary;
+    onPrimary = preset.onPrimary;
+    primaryContainer = preset.primaryContainer;
+    onPrimaryContainer = preset.onPrimaryContainer;
+  }
 }
 
 class AppFonts {
@@ -85,14 +152,16 @@ TrackNodeTheme trackNodeTheme(String name, {required TrackNodeTheme fallback}) {
   return _trackNodeThemes[name] ?? fallback;
 }
 
-ThemeData buildTheme() {
+ThemeData buildTheme([AppThemePreset? preset]) {
+  final active = preset ?? appThemePresets.first;
+  AppColors.applyPreset(active);
   final scheme = ColorScheme.fromSeed(
-    seedColor: AppColors.primary,
+    seedColor: active.primary,
     brightness: Brightness.light,
-    primary: AppColors.primary,
-    onPrimary: AppColors.onPrimary,
-    primaryContainer: AppColors.primaryContainer,
-    onPrimaryContainer: AppColors.onPrimaryContainer,
+    primary: active.primary,
+    onPrimary: active.onPrimary,
+    primaryContainer: active.primaryContainer,
+    onPrimaryContainer: active.onPrimaryContainer,
     surface: AppColors.surface,
     onSurface: AppColors.onSurface,
   );

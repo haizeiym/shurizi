@@ -225,3 +225,84 @@ class DayDetail {
   final String tianShen;
   final String yueXiang;
 }
+
+enum SurprisePage {
+  calendar('日历卡片', '查看月历、节日节气与当日黄历'),
+  createTodo('创建待办', '记下新待办并设定精确提醒时间'),
+  completedTodos('已完成事件', '查看、恢复或清理已完成的待办'),
+  quoteManager('外部语录管理', '设置外链下载、管理与删除外部语录'),
+  settings('设置', '手势、主题色、版本信息与软件更新');
+
+  const SurprisePage(this.label, this.subtitle);
+
+  final String label;
+  final String subtitle;
+
+  static SurprisePage fromName(Object? raw, SurprisePage fallback) {
+    if (raw is! String) return fallback;
+    for (final item in values) {
+      if (item.name == raw) return item;
+    }
+    return fallback;
+  }
+}
+
+class AppSettings {
+  const AppSettings({
+    this.longPressPage,
+    this.leftSwipePage = SurprisePage.settings,
+    this.rightSwipePage = SurprisePage.completedTodos,
+    this.themeId = 'cinnabar',
+  });
+
+  /// 为 null 时长按打开「全部页面预览列表」，否则直接打开指定页面
+  final SurprisePage? longPressPage;
+  final SurprisePage leftSwipePage;
+  final SurprisePage rightSwipePage;
+  final String themeId;
+
+  AppSettings copyWith({
+    SurprisePage? longPressPage,
+    bool clearLongPressPage = false,
+    SurprisePage? leftSwipePage,
+    SurprisePage? rightSwipePage,
+    String? themeId,
+  }) {
+    return AppSettings(
+      longPressPage: clearLongPressPage ? null : (longPressPage ?? this.longPressPage),
+      leftSwipePage: leftSwipePage ?? this.leftSwipePage,
+      rightSwipePage: rightSwipePage ?? this.rightSwipePage,
+      themeId: themeId ?? this.themeId,
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+        'longPressPage': longPressPage?.name,
+        'leftSwipePage': leftSwipePage.name,
+        'rightSwipePage': rightSwipePage.name,
+        'themeId': themeId,
+      };
+
+  static AppSettings fromJson(Object? raw) {
+    if (raw is! Map) return const AppSettings();
+    final lp = raw['longPressPage'];
+    SurprisePage? longPressPage;
+    if (lp is String && lp.isNotEmpty) {
+      for (final item in SurprisePage.values) {
+        if (item.name == lp) {
+          longPressPage = item;
+          break;
+        }
+      }
+    }
+    final themeId = raw['themeId'] is String && (raw['themeId'] as String).isNotEmpty
+        ? raw['themeId'] as String
+        : 'cinnabar';
+    return AppSettings(
+      longPressPage: longPressPage,
+      leftSwipePage: SurprisePage.fromName(raw['leftSwipePage'], SurprisePage.settings),
+      rightSwipePage: SurprisePage.fromName(raw['rightSwipePage'], SurprisePage.completedTodos),
+      themeId: themeId,
+    );
+  }
+}

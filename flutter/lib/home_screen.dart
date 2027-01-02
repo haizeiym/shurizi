@@ -6,22 +6,26 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import 'calendar.dart';
+import 'completed_todos_dialog.dart';
 import 'notifications.dart';
 import 'quotes.dart';
 import 'rive_assets.dart';
+import 'settings_dialog.dart';
 import 'storage.dart';
 import 'theme.dart';
 import 'track_icons.dart';
 import 'types.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.onThemeChanged});
+  final ValueChanged<String>? onThemeChanged;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  final math.Random _random = math.Random();
   late DayInfo day;
   late Quote quote;
   late final AnimationController fade;
@@ -31,8 +35,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   List<Todo> todos = [];
   List<Quote> customQuotes = [];
   String quoteSourceUrl = '';
+  AppSettings appSettings = const AppSettings();
+  SurprisePage? _lastRandomPage;
   bool ready = false;
-  int surpriseIndex = 0;
 
   bool get showQuote => todos.isEmpty || todos.every((item) => item.done);
   bool get hasOneDayTrack => day.festival.days == 1 || day.term.days == 1 || day.zodiac.days == 1;
@@ -46,18 +51,22 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 320))..forward();
     _syncCountdownTimer();
     _scheduleMidnightRefresh();
-    Future.wait([loadTodos(), loadCustomQuotes(), loadQuoteUrl()]).then((results) {
+    Future.wait([loadTodos(), loadCustomQuotes(), loadQuoteUrl(), loadAppSettings()]).then((results) {
       if (!mounted) return;
       final items = results[0] as List<Todo>;
       final savedQuotes = results[1] as List<Quote>;
       final savedUrl = results[2] as String;
+      final savedSettings = results[3] as AppSettings;
+      AppColors.applyPreset(themePresetById(savedSettings.themeId));
       setState(() {
         todos = items;
         customQuotes = savedQuotes;
         quoteSourceUrl = savedUrl;
+        appSettings = savedSettings;
         quote = quoteOfDay(now, savedQuotes);
         ready = true;
       });
+      widget.onThemeChanged?.call(savedSettings.themeId);
       syncTodoNotifications(items);
     }).catchError((Object err, StackTrace stack) {
       debugPrint('加载本地数据失败: $err\n$stack');
@@ -163,24 +172,87 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
   }
 
-  List<({String title, String body})> get surprisePages {
-    final pending = todos.where((item) => !item.done).map((item) => item.text).join('、');
-    return [
-      (
-        title: '今日',
-        body:
-            '${day.year}年${day.month}月${day.day}日，${day.weekLabel}。距${day.festival.to}还有 ${day.festival.days} 天${day.festival.extra == null ? '' : '，${day.festival.extra}'}。当日${day.zodiac.from}，再过 ${day.zodiac.days} 天进入${day.zodiac.to}。',
+  Future<void> deleteTodo(String id) async {
+    await persist(todos.where((item) => item.id != id).toList());
+    await cancelTodoNotification(id);
+  }
+
+  Future<void> clearCompletedTodos() async {
+    final completedIds = todos.where((item) => item.done).map((item) => item.id).toList();
+    await persist(todos.where((item) => !item.done).toList());
+    for (final id in completedIds) {
+      await cancelTodoNotification(id);
+    }
+  }
+
+  Future<void> openCompletedTodos() async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => CompletedTodosDialog(
+        todos: todos,
+        onRestore: toggleTodo,
+        onDelete: deleteTodo,
+        onClearAll: clearCompletedTodos,
       ),
-      (
-        title: '岁时',
-        body:
-            '${day.ganzhiLine}。农历${day.lunarTitle}。节气${day.term.from}，再过 ${day.term.days} 天到${day.term.to}。彭祖百忌：${day.pengzu}。${day.restMark.isEmpty ? '' : '今日${day.restMark}。'}',
+    );
+  }
+
+  Future<void> openSettings() async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => SettingsDialog(
+        initialSettings: appSettings,
+        onSettingsChanged: (next) {
+          AppColors.applyPreset(themePresetById(next.themeId));
+          setState(() => appSettings = next);
+          saveAppSettings(next);
+          widget.onThemeChanged?.call(next.themeId);
+        },
       ),
-      (
-        title: '心上事',
-        body: pending.isEmpty ? '眼下没有待办，适合把今天过慢一点。' : '未完成：$pending',
+    );
+  }
+
+  Future<void> openSurprisePage(SurprisePage page) {
+    return switch (page) {
+      SurprisePage.calendar => openMonthCalendar(),
+      SurprisePage.createTodo => addTodo(),
+      SurprisePage.completedTodos => openCompletedTodos(),
+      SurprisePage.quoteManager => openQuoteManager(),
+      SurprisePage.settings => openSettings(),
+    };
+  }
+
+  Future<void> openRandomSurprisePage() {
+    final candidates = SurprisePage.values.where((p) => p != _lastRandomPage).toList();
+    final picked = candidates[_random.nextInt(candidates.length)];
+    _lastRandomPage = picked;
+    return openSurprisePage(picked);
+  }
+
+  Future<void> openPagePreviewList() async {
+    final doneCount = todos.where((item) => item.done).length;
+    final pendingCount = todos.length - doneCount;
+    final preset = themePresetById(appSettings.themeId);
+    final summaries = <SurprisePage, String>{
+      SurprisePage.calendar: '${day.year}年${day.month}月 · 共${day.monthEnd}天',
+      SurprisePage.createTodo: '当前未完成 $pendingCount 项',
+      SurprisePage.completedTodos: '本地已归档 $doneCount 项已完成事件',
+      SurprisePage.quoteManager: customQuotes.isEmpty ? '支持外链下载与管理语录' : '已保存 ${customQuotes.length} 条外部语录',
+      SurprisePage.settings: '主题色：${preset.name} · v$appVersionName',
+    };
+    await showDialog<void>(
+      context: context,
+      builder: (context) => PagePreviewDialog(
+        summaries: summaries,
+        onSelect: openSurprisePage,
       ),
-    ];
+    );
+  }
+
+  Future<void> handleSurpriseLongPress() {
+    final configured = appSettings.longPressPage;
+    if (configured == null) return openPagePreviewList();
+    return openSurprisePage(configured);
   }
 
   Future<void> openQuoteManager() async {
@@ -206,16 +278,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       context: context,
       builder: (context) => _MonthCalendarDialog(year: day.year, month: day.month, today: now),
     );
-  }
-
-  Future<void> openSurprise() async {
-    final page = surprisePages[surpriseIndex];
-    await showDialog<void>(
-      context: context,
-      builder: (context) => _SurpriseDialog(title: page.title, body: page.body),
-    );
-    if (!mounted) return;
-    setState(() => surpriseIndex = (surpriseIndex + 1) % surprisePages.length);
   }
 
   @override
@@ -267,15 +329,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                 ),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 18, top: 8),
-                  child: FilledButton(
-                    onPressed: openSurprise,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: AppColors.onPrimary,
-                      minimumSize: const Size(132, 48),
-                      shape: const StadiumBorder(),
-                    ),
-                    child: const Text('惊喜', style: TextStyle(letterSpacing: 3, fontSize: 16)),
+                  child: _SurpriseActionButton(
+                    onTap: openRandomSurprisePage,
+                    onLongPress: handleSurpriseLongPress,
+                    onSwipeLeft: () => openSurprisePage(appSettings.leftSwipePage),
+                    onSwipeRight: () => openSurprisePage(appSettings.rightSwipePage),
                   ),
                 ),
               ],
@@ -313,7 +371,7 @@ class _Hero extends StatelessWidget {
                     padding: const EdgeInsets.only(bottom: 1),
                     child: Text(
                       '${day.year}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: AppFonts.display,
                         fontSize: 19,
                         height: 1,
@@ -349,7 +407,7 @@ class _Hero extends StatelessWidget {
                 children: [
                   Text(
                     '${day.month}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: AppFonts.display,
                       fontSize: 28,
                       height: 1,
@@ -653,7 +711,7 @@ class _MonthCalendarDialogState extends State<_MonthCalendarDialog> {
                   children: [
                     IconButton(
                       onPressed: () => _shiftMonth(-1),
-                      icon: const Icon(Icons.chevron_left, size: 22, color: AppColors.primary),
+                      icon: Icon(Icons.chevron_left, size: 22, color: AppColors.primary),
                       visualDensity: VisualDensity.compact,
                       tooltip: '上月',
                     ),
@@ -674,7 +732,7 @@ class _MonthCalendarDialogState extends State<_MonthCalendarDialog> {
                     ),
                     IconButton(
                       onPressed: () => _shiftMonth(1),
-                      icon: const Icon(Icons.chevron_right, size: 22, color: AppColors.primary),
+                      icon: Icon(Icons.chevron_right, size: 22, color: AppColors.primary),
                       visualDensity: VisualDensity.compact,
                       tooltip: '下月',
                     ),
@@ -857,7 +915,7 @@ class _DayDetailCard extends StatelessWidget {
                   ),
                   child: Text(
                     detail.restMark,
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.primary),
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: AppColors.primary),
                   ),
                 ),
             ],
@@ -1683,7 +1741,7 @@ class _QuotePanelState extends State<_QuotePanel> {
                           decoration: BoxDecoration(color: AppColors.primaryContainer, borderRadius: BorderRadius.circular(999)),
                           child: Text(
                             widget.quote.schoolName,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: AppFonts.display,
                               fontSize: 11,
                               height: 1,
@@ -1964,7 +2022,7 @@ class _AddButton extends StatelessWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
             onTap: onAdd,
-            child: const Center(child: Text('+', style: TextStyle(fontSize: 24, height: 26 / 24, color: AppColors.onPrimaryContainer))),
+            child: Center(child: Text('+', style: TextStyle(fontSize: 24, height: 26 / 24, color: AppColors.onPrimaryContainer))),
           ),
         ),
       ),
@@ -2211,38 +2269,87 @@ class _HmsPickerDialogState extends State<_HmsPickerDialog> {
   }
 }
 
-class _SurpriseDialog extends StatelessWidget {
-  const _SurpriseDialog({required this.title, required this.body});
-  final String title;
-  final String body;
+class _SurpriseActionButton extends StatefulWidget {
+  const _SurpriseActionButton({
+    required this.onTap,
+    required this.onLongPress,
+    required this.onSwipeLeft,
+    required this.onSwipeRight,
+  });
+
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+  final VoidCallback onSwipeLeft;
+  final VoidCallback onSwipeRight;
+
+  @override
+  State<_SurpriseActionButton> createState() => _SurpriseActionButtonState();
+}
+
+class _SurpriseActionButtonState extends State<_SurpriseActionButton> {
+  double _dragDx = 0;
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    setState(() {
+      _dragDx = (_dragDx + details.delta.dx * 0.45).clamp(-26.0, 26.0);
+    });
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    final dx = _dragDx;
+    setState(() => _dragDx = 0);
+    if (velocity < -240 || dx <= -14) {
+      HapticFeedback.selectionClick();
+      widget.onSwipeLeft();
+    } else if (velocity > 240 || dx >= 14) {
+      HapticFeedback.selectionClick();
+      widget.onSwipeRight();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(color: AppColors.surfaceLow, borderRadius: BorderRadius.circular(28)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: const TextStyle(fontFamily: AppFonts.display, fontSize: 24, color: AppColors.onSurface)),
-                const SizedBox(height: 8),
-                Text(body, style: const TextStyle(fontSize: 15, height: 24 / 15, color: AppColors.onVariant)),
-              ],
+    return GestureDetector(
+      onHorizontalDragUpdate: _onDragUpdate,
+      onHorizontalDragEnd: _onDragEnd,
+      onHorizontalDragCancel: () => setState(() => _dragDx = 0),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        transform: Matrix4.translationValues(_dragDx, 0, 0),
+        child: Material(
+          color: AppColors.primary,
+          shape: const StadiumBorder(),
+          elevation: 2,
+          shadowColor: AppColors.primary.withValues(alpha: 0.35),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: widget.onTap,
+            onLongPress: () {
+              HapticFeedback.mediumImpact();
+              widget.onLongPress();
+            },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 132, minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    '惊喜',
+                    style: TextStyle(
+                      letterSpacing: 3,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.onPrimary,
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
-          const SizedBox(height: 12),
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            style: FilledButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: AppColors.onPrimary, shape: const StadiumBorder()),
-            child: const Text('收起'),
-          ),
-        ],
+        ),
       ),
     );
   }

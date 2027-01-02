@@ -9,6 +9,7 @@ import 'types.dart';
 const _storeTodos = 'shurizi.todos';
 const _storeQuoteUrl = 'shurizi.quote_url';
 const _storeCustomQuotes = 'shurizi.custom_quotes';
+const _storeSettings = 'shurizi.settings';
 
 Future<List<Todo>> loadTodos() async {
   try {
@@ -72,6 +73,27 @@ Future<void> saveCustomQuotes(List<Quote> items) async {
     await prefs.setString(_storeCustomQuotes, jsonEncode(items.map((item) => item.toJson()).toList()));
   } catch (err, stack) {
     debugPrint('保存外部语录失败: $err\n$stack');
+  }
+}
+
+Future<AppSettings> loadAppSettings() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_storeSettings);
+    if (raw == null || raw.isEmpty) return const AppSettings();
+    return AppSettings.fromJson(jsonDecode(raw));
+  } catch (err, stack) {
+    debugPrint('读取应用设置失败: $err\n$stack');
+    return const AppSettings();
+  }
+}
+
+Future<void> saveAppSettings(AppSettings settings) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_storeSettings, jsonEncode(settings.toJson()));
+  } catch (err, stack) {
+    debugPrint('保存应用设置失败: $err\n$stack');
   }
 }
 
