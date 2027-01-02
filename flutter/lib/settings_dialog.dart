@@ -234,6 +234,16 @@ class _SettingsDialogState extends State<SettingsDialog> {
     setState(() => updateMessage = '无法打开 Google Play 商店页。');
   }
 
+  Future<void> _openCustomColorPicker() async {
+    final seed = settings.customThemeColor != null ? Color(settings.customThemeColor!) : AppColors.primary;
+    final picked = await showDialog<Color>(
+      context: context,
+      builder: (context) => _CustomColorPickerDialog(initialColor: seed),
+    );
+    if (picked == null || !mounted) return;
+    _update(settings.copyWith(themeId: customThemeId, customThemeColor: picked.toARGB32()));
+  }
+
   String _calendarSubtitle() {
     final status = calendarStatus;
     if (status == null || !status.supported) {
@@ -329,6 +339,11 @@ class _SettingsDialogState extends State<SettingsDialog> {
                       selected: settings.themeId == preset.id,
                       onTap: () => _update(settings.copyWith(themeId: preset.id)),
                     ),
+                  _CustomThemeChip(
+                    color: settings.customThemeColor != null ? Color(settings.customThemeColor!) : AppColors.primary,
+                    selected: settings.themeId == customThemeId,
+                    onTap: _openCustomColorPicker,
+                  ),
                 ],
               ),
               const SizedBox(height: 14),
@@ -520,6 +535,291 @@ class _GestureDropdownRow<T> extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CustomThemeChip extends StatelessWidget {
+  const _CustomThemeChip({
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final preview = buildCustomThemePreset(color);
+    return Material(
+      color: selected ? preview.primaryContainer : AppColors.surface,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: selected ? preview.primary : AppColors.outline.withValues(alpha: 0.6),
+              width: selected ? 1.4 : 0.8,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: selected
+                      ? null
+                      : const SweepGradient(
+                          colors: [
+                            Color(0xFFD94B34),
+                            Color(0xFFE8A838),
+                            Color(0xFF3E8E5A),
+                            Color(0xFF386CB0),
+                            Color(0xFF8E4B9E),
+                            Color(0xFFD94B34),
+                          ],
+                        ),
+                  color: selected ? preview.primary : null,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                '自定义',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  color: selected ? preview.onPrimaryContainer : AppColors.onSurface,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CustomColorPickerDialog extends StatefulWidget {
+  const _CustomColorPickerDialog({required this.initialColor});
+  final Color initialColor;
+
+  @override
+  State<_CustomColorPickerDialog> createState() => _CustomColorPickerDialogState();
+}
+
+class _CustomColorPickerDialogState extends State<_CustomColorPickerDialog> {
+  static const _quickColors = <({String name, Color color})>[
+    (name: '胭脂', color: Color(0xFF9E2A47)),
+    (name: '竹月', color: Color(0xFF2B6777)),
+    (name: '黛紫', color: Color(0xFF5D4378)),
+    (name: '苔绿', color: Color(0xFF4B6B3B)),
+    (name: '秋褐', color: Color(0xFF7D5333)),
+    (name: '墨玉', color: Color(0xFF3E4A52)),
+  ];
+
+  late double hue;
+  late double saturation;
+  late double lightness;
+  late final TextEditingController hexController;
+
+  Color get currentColor => HSLColor.fromAHSL(1, hue, saturation, lightness).toColor();
+
+  @override
+  void initState() {
+    super.initState();
+    final hsl = HSLColor.fromColor(widget.initialColor);
+    hue = hsl.hue;
+    saturation = hsl.saturation.clamp(0.20, 0.85);
+    lightness = hsl.lightness.clamp(0.24, 0.52);
+    hexController = TextEditingController(text: _toHex(currentColor));
+  }
+
+  @override
+  void dispose() {
+    hexController.dispose();
+    super.dispose();
+  }
+
+  String _toHex(Color c) {
+    final rgb = c.toARGB32() & 0x00FFFFFF;
+    return '#${rgb.toRadixString(16).padLeft(6, '0').toUpperCase()}';
+  }
+
+  void _syncHex() {
+    final text = _toHex(currentColor);
+    if (hexController.text != text) {
+      hexController.text = text;
+    }
+  }
+
+  void _applyColor(Color c) {
+    final hsl = HSLColor.fromColor(c);
+    setState(() {
+      hue = hsl.hue;
+      saturation = hsl.saturation.clamp(0.20, 0.85);
+      lightness = hsl.lightness.clamp(0.24, 0.52);
+      _syncHex();
+    });
+  }
+
+  void _onHexSubmitted(String raw) {
+    final cleaned = raw.trim().replaceFirst('#', '');
+    if (cleaned.length != 6) return;
+    final parsed = int.tryParse(cleaned, radix: 16);
+    if (parsed == null) return;
+    _applyColor(Color(0xFF000000 | parsed));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final preview = buildCustomThemePreset(currentColor);
+    return AlertDialog(
+      backgroundColor: AppColors.surfaceLow,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      title: Text('自定义主题色', style: TextStyle(fontFamily: AppFonts.display, fontSize: 22, color: AppColors.onSurface)),
+      content: SizedBox(
+        width: 320,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 实时纸感主题预览卡片
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: preview.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: preview.outline),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: preview.primary, borderRadius: BorderRadius.circular(11)),
+                      child: Text(
+                        '日',
+                        style: TextStyle(fontFamily: AppFonts.display, fontSize: 18, color: preview.onPrimary),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '数日子 · 主题预览',
+                            style: TextStyle(fontFamily: AppFonts.display, fontSize: 15, fontWeight: FontWeight.w600, color: preview.heroDay),
+                          ),
+                          const SizedBox(height: 2),
+                          Text('背景、文字与轨道将同步联动', style: TextStyle(fontSize: 11, color: preview.onVariant)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text('色相', style: TextStyle(fontSize: 12, color: AppColors.onVariant)),
+              Slider(
+                value: hue,
+                min: 0,
+                max: 360,
+                activeColor: preview.primary,
+                onChanged: (v) {
+                  setState(() => hue = v);
+                  _syncHex();
+                },
+              ),
+              Text('饱和度', style: TextStyle(fontSize: 12, color: AppColors.onVariant)),
+              Slider(
+                value: saturation,
+                min: 0.20,
+                max: 0.85,
+                activeColor: preview.primary,
+                onChanged: (v) {
+                  setState(() => saturation = v);
+                  _syncHex();
+                },
+              ),
+              Text('明度', style: TextStyle(fontSize: 12, color: AppColors.onVariant)),
+              Slider(
+                value: lightness,
+                min: 0.24,
+                max: 0.52,
+                activeColor: preview.primary,
+                onChanged: (v) {
+                  setState(() => lightness = v);
+                  _syncHex();
+                },
+              ),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final q in _quickColors)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () => _applyColor(q.color),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: AppColors.outline.withValues(alpha: 0.6)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(width: 10, height: 10, decoration: BoxDecoration(color: q.color, shape: BoxShape.circle)),
+                            const SizedBox(width: 4),
+                            Text(q.name, style: TextStyle(fontSize: 11, color: AppColors.onSurface)),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: hexController,
+                maxLength: 7,
+                decoration: InputDecoration(
+                  labelText: '色值（如 #7A3B2E）',
+                  counterText: '',
+                  isDense: true,
+                  filled: true,
+                  fillColor: AppColors.surface,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onSubmitted: _onHexSubmitted,
+                onChanged: _onHexSubmitted,
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('取消')),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, currentColor),
+          style: FilledButton.styleFrom(backgroundColor: preview.primary, foregroundColor: preview.onPrimary),
+          child: const Text('应用'),
+        ),
+      ],
     );
   }
 }

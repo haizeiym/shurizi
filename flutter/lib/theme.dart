@@ -121,7 +121,50 @@ const appThemePresets = <AppThemePreset>[
   ),
 ];
 
-AppThemePreset themePresetById(String id) {
+const customThemeId = 'custom';
+
+AppThemePreset buildCustomThemePreset(Color seed) {
+  final hsl = HSLColor.fromColor(seed);
+  final hue = hsl.hue;
+  final sat = hsl.saturation.clamp(0.24, 0.72);
+  final primary = HSLColor.fromAHSL(1, hue, sat, hsl.lightness.clamp(0.28, 0.44)).toColor();
+  final onPrimary = primary.computeLuminance() > 0.45 ? const Color(0xFF1A1410) : const Color(0xFFFFFAF5);
+  final primaryContainer = HSLColor.fromAHSL(1, hue, (sat * 0.75).clamp(0.18, 0.55), 0.88).toColor();
+  final onPrimaryContainer = HSLColor.fromAHSL(1, hue, (sat * 0.85).clamp(0.22, 0.65), 0.16).toColor();
+  final surface = HSLColor.fromAHSL(1, hue, (sat * 0.34).clamp(0.10, 0.28), 0.94).toColor();
+  final surfaceLow = HSLColor.fromAHSL(1, hue, (sat * 0.28).clamp(0.08, 0.22), 0.98).toColor();
+  final onSurface = HSLColor.fromAHSL(1, hue, (sat * 0.42).clamp(0.14, 0.36), 0.15).toColor();
+  final heroDay = HSLColor.fromAHSL(1, hue, (sat * 0.48).clamp(0.16, 0.42), 0.08).toColor();
+  final onVariant = HSLColor.fromAHSL(1, hue, (sat * 0.26).clamp(0.10, 0.26), 0.40).toColor();
+  final outline = HSLColor.fromAHSL(1, hue, (sat * 0.28).clamp(0.10, 0.28), 0.80).toColor();
+  final monthCardBg = HSLColor.fromAHSL(1, hue, (sat * 0.58).clamp(0.16, 0.45), 0.90).toColor();
+  return AppThemePreset(
+    id: customThemeId,
+    name: '自定义',
+    primary: primary,
+    onPrimary: onPrimary,
+    primaryContainer: primaryContainer,
+    onPrimaryContainer: onPrimaryContainer,
+    surface: surface,
+    surfaceLow: surfaceLow,
+    onSurface: onSurface,
+    heroDay: heroDay,
+    onVariant: onVariant,
+    outline: outline,
+    monthCardBg: monthCardBg,
+    todoTints: [
+      HSLColor.fromAHSL(1, hue, (sat * 0.48).clamp(0.14, 0.38), 0.91).toColor(),
+      HSLColor.fromAHSL(1, (hue + 28) % 360, (sat * 0.40).clamp(0.12, 0.34), 0.91).toColor(),
+      HSLColor.fromAHSL(1, (hue + 332) % 360, (sat * 0.42).clamp(0.12, 0.34), 0.91).toColor(),
+      HSLColor.fromAHSL(1, (hue + 14) % 360, (sat * 0.34).clamp(0.10, 0.28), 0.92).toColor(),
+    ],
+  );
+}
+
+AppThemePreset themePresetById(String id, {int? customColorValue}) {
+  if (id == customThemeId && customColorValue != null) {
+    return buildCustomThemePreset(Color(customColorValue));
+  }
   for (final item in appThemePresets) {
     if (item.id == id) return item;
   }

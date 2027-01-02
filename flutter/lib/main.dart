@@ -14,14 +14,23 @@ Future<void> main() async {
   await initRive();
   await initNotifications();
   final initialSettings = await loadAppSettings();
-  final initialPreset = themePresetById(initialSettings.themeId);
+  final initialPreset = themePresetById(
+    initialSettings.themeId,
+    customColorValue: initialSettings.customThemeColor,
+  );
   AppColors.applyPreset(initialPreset);
-  runApp(ShuriziApp(initialThemeId: initialPreset.id));
+  runApp(
+    ShuriziApp(
+      initialThemeId: initialPreset.id,
+      initialCustomColor: initialSettings.customThemeColor,
+    ),
+  );
 }
 
 class ShuriziApp extends StatefulWidget {
-  const ShuriziApp({super.key, this.initialThemeId = 'cinnabar'});
+  const ShuriziApp({super.key, this.initialThemeId = 'cinnabar', this.initialCustomColor});
   final String initialThemeId;
+  final int? initialCustomColor;
 
   @override
   State<ShuriziApp> createState() => _ShuriziAppState();
@@ -29,21 +38,26 @@ class ShuriziApp extends StatefulWidget {
 
 class _ShuriziAppState extends State<ShuriziApp> {
   late String themeId;
+  int? customColor;
 
   @override
   void initState() {
     super.initState();
     themeId = widget.initialThemeId;
+    customColor = widget.initialCustomColor;
   }
 
-  void _handleThemeChanged(String nextThemeId) {
-    if (themeId == nextThemeId) return;
-    setState(() => themeId = nextThemeId);
+  void _handleThemeChanged(String nextThemeId, int? nextCustomColor) {
+    if (themeId == nextThemeId && customColor == nextCustomColor) return;
+    setState(() {
+      themeId = nextThemeId;
+      customColor = nextCustomColor;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final preset = themePresetById(themeId);
+    final preset = themePresetById(themeId, customColorValue: customColor);
     return MaterialApp(
       title: '数日子',
       debugShowCheckedModeBanner: false,

@@ -352,6 +352,7 @@ class AppSettings {
     this.leftSwipePage = SurprisePage.settings,
     this.rightSwipePage = SurprisePage.completedTodos,
     this.themeId = 'cinnabar',
+    this.customThemeColor,
     this.syncGoogleCalendar = false,
   });
 
@@ -360,6 +361,7 @@ class AppSettings {
   final SurprisePage leftSwipePage;
   final SurprisePage rightSwipePage;
   final String themeId;
+  final int? customThemeColor;
   final bool syncGoogleCalendar;
 
   AppSettings copyWith({
@@ -368,6 +370,7 @@ class AppSettings {
     SurprisePage? leftSwipePage,
     SurprisePage? rightSwipePage,
     String? themeId,
+    int? customThemeColor,
     bool? syncGoogleCalendar,
   }) {
     return AppSettings(
@@ -375,6 +378,7 @@ class AppSettings {
       leftSwipePage: leftSwipePage ?? this.leftSwipePage,
       rightSwipePage: rightSwipePage ?? this.rightSwipePage,
       themeId: themeId ?? this.themeId,
+      customThemeColor: customThemeColor ?? this.customThemeColor,
       syncGoogleCalendar: syncGoogleCalendar ?? this.syncGoogleCalendar,
     );
   }
@@ -384,6 +388,7 @@ class AppSettings {
         'leftSwipePage': leftSwipePage.name,
         'rightSwipePage': rightSwipePage.name,
         'themeId': themeId,
+        'customThemeColor': customThemeColor,
         'syncGoogleCalendar': syncGoogleCalendar,
       };
 
@@ -402,11 +407,13 @@ class AppSettings {
     final themeId = raw['themeId'] is String && (raw['themeId'] as String).isNotEmpty
         ? raw['themeId'] as String
         : 'cinnabar';
+    final customColor = raw['customThemeColor'] is int ? raw['customThemeColor'] as int : null;
     return AppSettings(
       longPressPage: longPressPage,
       leftSwipePage: SurprisePage.fromName(raw['leftSwipePage'], SurprisePage.settings),
       rightSwipePage: SurprisePage.fromName(raw['rightSwipePage'], SurprisePage.completedTodos),
       themeId: themeId,
+      customThemeColor: customColor,
       syncGoogleCalendar: raw['syncGoogleCalendar'] is bool ? raw['syncGoogleCalendar'] as bool : false,
     );
   }

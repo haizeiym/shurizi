@@ -21,7 +21,7 @@ import 'widget_sync.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.onThemeChanged});
-  final ValueChanged<String>? onThemeChanged;
+  final void Function(String themeId, int? customColor)? onThemeChanged;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -84,7 +84,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       final savedUrl = results[2] as String;
       final savedSettings = results[3] as AppSettings;
       final guideShown = results[4] as bool;
-      AppColors.applyPreset(themePresetById(savedSettings.themeId));
+      AppColors.applyPreset(
+        themePresetById(savedSettings.themeId, customColorValue: savedSettings.customThemeColor),
+      );
       setState(() {
         todos = items;
         customQuotes = savedQuotes;
@@ -93,7 +95,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         quote = quoteOfDay(now, savedQuotes);
         ready = true;
       });
-      widget.onThemeChanged?.call(savedSettings.themeId);
+      widget.onThemeChanged?.call(savedSettings.themeId, savedSettings.customThemeColor);
       syncTodoNotifications(items);
       syncHomeWidget(day: day, todos: items);
       if (!guideShown) {
@@ -392,10 +394,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       builder: (context) => SettingsDialog(
         initialSettings: appSettings,
         onSettingsChanged: (next) {
-          AppColors.applyPreset(themePresetById(next.themeId));
+          AppColors.applyPreset(
+            themePresetById(next.themeId, customColorValue: next.customThemeColor),
+          );
           setState(() => appSettings = next);
           saveAppSettings(next);
-          widget.onThemeChanged?.call(next.themeId);
+          widget.onThemeChanged?.call(next.themeId, next.customThemeColor);
         },
       ),
     );
@@ -421,7 +425,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Future<void> openPagePreviewList() async {
     final doneCount = todos.where((item) => item.done).length;
     final pendingCount = todos.length - doneCount;
-    final preset = themePresetById(appSettings.themeId);
+    final preset = themePresetById(
+      appSettings.themeId,
+      customColorValue: appSettings.customThemeColor,
+    );
     final summaries = <SurprisePage, String>{
       SurprisePage.calendar: '${day.year}年${day.month}月 · 共${day.monthEnd}天',
       SurprisePage.createTodo: '当前未完成 $pendingCount 项',
