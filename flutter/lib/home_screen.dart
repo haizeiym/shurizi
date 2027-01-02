@@ -233,7 +233,14 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 
   Future<void> persist(List<Todo> next) async {
-    setState(() => todos = next);
+    final wasShowingTodos = !showQuote;
+    final willShowQuote = next.isEmpty || next.every((item) => item.done);
+    setState(() {
+      todos = next;
+      if (wasShowingTodos && willShowQuote) {
+        quote = nextQuote(quote, extra: customQuotes);
+      }
+    });
     try {
       await saveTodos(next);
     } catch (err, stack) {

@@ -33,3 +33,13 @@ Quote quoteOfDay([DateTime? date, List<Quote> extra = const []]) {
   final index = now.millisecondsSinceEpoch ~/ 86400000 % pool.length;
   return pool[index];
 }
+
+Quote nextQuote(Quote current, {List<Quote> extra = const []}) {
+  final pool = extra.isEmpty ? quotes : [...quotes, ...extra];
+  if (pool.length <= 1) return pool.first;
+  final currentIndex = pool.indexWhere(
+    (item) => item.text == current.text && item.cite == current.cite,
+  );
+  if (currentIndex < 0) return pool.first;
+  return pool[(currentIndex + 1) % pool.length];
+}

@@ -93,14 +93,16 @@ String formatDueDate(DateTime date) => '${formatDateOnly(date)} ${formatTimeHms(
 
 typedef TodoDateGroup = ({String key, String label, DateTime? date, List<Todo> items});
 
-List<Todo> sortTodosByTime(Iterable<Todo> source) {
+List<Todo> sortTodosByTime(Iterable<Todo> source, {bool descending = false}) {
   final list = source.toList()
     ..sort((a, b) {
-      if (a.dueDate == null && b.dueDate == null) return a.id.compareTo(b.id);
+      if (a.dueDate == null && b.dueDate == null) {
+        return descending ? b.id.compareTo(a.id) : a.id.compareTo(b.id);
+      }
       if (a.dueDate == null) return 1;
       if (b.dueDate == null) return -1;
-      final cmp = a.dueDate!.compareTo(b.dueDate!);
-      return cmp != 0 ? cmp : a.id.compareTo(b.id);
+      final cmp = descending ? b.dueDate!.compareTo(a.dueDate!) : a.dueDate!.compareTo(b.dueDate!);
+      return cmp != 0 ? cmp : (descending ? b.id.compareTo(a.id) : a.id.compareTo(b.id));
     });
   return list;
 }

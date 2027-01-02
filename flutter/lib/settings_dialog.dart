@@ -329,20 +329,25 @@ class _SettingsDialogState extends State<SettingsDialog> {
               const SizedBox(height: 14),
               const _SectionLabel('主题色'),
               const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              Row(
                 children: [
-                  for (final preset in appThemePresets)
-                    _ThemeChip(
-                      preset: preset,
-                      selected: settings.themeId == preset.id,
-                      onTap: () => _update(settings.copyWith(themeId: preset.id)),
+                  for (var i = 0; i < appThemePresets.length; i += 1) ...[
+                    if (i > 0) const SizedBox(width: 6),
+                    Expanded(
+                      child: _ThemeChip(
+                        preset: appThemePresets[i],
+                        selected: settings.themeId == appThemePresets[i].id,
+                        onTap: () => _update(settings.copyWith(themeId: appThemePresets[i].id)),
+                      ),
                     ),
-                  _CustomThemeChip(
-                    color: settings.customThemeColor != null ? Color(settings.customThemeColor!) : AppColors.primary,
-                    selected: settings.themeId == customThemeId,
-                    onTap: _openCustomColorPicker,
+                  ],
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _CustomThemeChip(
+                      color: settings.customThemeColor != null ? Color(settings.customThemeColor!) : AppColors.primary,
+                      selected: settings.themeId == customThemeId,
+                      onTap: _openCustomColorPicker,
+                    ),
                   ),
                 ],
               ),
@@ -555,25 +560,25 @@ class _CustomThemeChip extends StatelessWidget {
     final preview = buildCustomThemePreset(color);
     return Material(
       color: selected ? preview.primaryContainer : AppColors.surface,
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected ? preview.primary : AppColors.outline.withValues(alpha: 0.6),
               width: selected ? 1.4 : 0.8,
             ),
           ),
-          child: Row(
+          child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 12,
-                height: 12,
+                width: 22,
+                height: 22,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: selected
@@ -590,14 +595,23 @@ class _CustomThemeChip extends StatelessWidget {
                         ),
                   color: selected ? preview.primary : null,
                 ),
+                child: Icon(
+                  selected ? Icons.check_rounded : Icons.palette_outlined,
+                  size: 13,
+                  color: selected ? preview.onPrimary : Colors.white,
+                ),
               ),
-              const SizedBox(width: 6),
-              Text(
-                '自定义',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  color: selected ? preview.onPrimaryContainer : AppColors.onSurface,
+              const SizedBox(height: 5),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '自定义',
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    color: selected ? preview.onPrimaryContainer : AppColors.onSurface,
+                  ),
                 ),
               ),
             ],
@@ -839,34 +853,41 @@ class _ThemeChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: selected ? preset.primaryContainer : AppColors.surface,
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 7),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected ? preset.primary : AppColors.outline.withValues(alpha: 0.6),
               width: selected ? 1.4 : 0.8,
             ),
           ),
-          child: Row(
+          child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 12,
-                height: 12,
+                width: 22,
+                height: 22,
                 decoration: BoxDecoration(color: preset.primary, shape: BoxShape.circle),
+                child: selected
+                    ? Icon(Icons.check_rounded, size: 13, color: preset.onPrimary)
+                    : null,
               ),
-              const SizedBox(width: 6),
-              Text(
-                preset.name,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  color: selected ? preset.onPrimaryContainer : AppColors.onSurface,
+              const SizedBox(height: 5),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  preset.name,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    color: selected ? preset.onPrimaryContainer : AppColors.onSurface,
+                  ),
                 ),
               ),
             ],

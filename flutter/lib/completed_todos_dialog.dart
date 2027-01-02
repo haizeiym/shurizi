@@ -27,7 +27,7 @@ class _CompletedTodosDialogState extends State<CompletedTodosDialog> {
   @override
   void initState() {
     super.initState();
-    completed = sortTodosByTime(widget.todos.where((item) => item.done));
+    completed = sortTodosByTime(widget.todos.where((item) => item.done), descending: true);
     selectedKey = nearestDateKey(groupTodosByDate(completed));
   }
 
