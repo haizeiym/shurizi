@@ -346,13 +346,52 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
 }
 
-class _Hero extends StatelessWidget {
+class _Hero extends StatefulWidget {
   const _Hero({required this.day, required this.onOpenMonth});
   final DayInfo day;
   final VoidCallback onOpenMonth;
 
   @override
+  State<_Hero> createState() => _HeroState();
+}
+
+class _HeroState extends State<_Hero> with SingleTickerProviderStateMixin {
+  static const _titleChars = ['数', '日', '子'];
+  late final AnimationController _titleMotion;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleMotion = AnimationController(vsync: this, duration: const Duration(milliseconds: 4200))..repeat();
+  }
+
+  @override
+  void dispose() {
+    _titleMotion.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final day = widget.day;
+    final yearDigits = '${day.year}'.split('');
+    final titleWidgets = [
+      for (final ch in _titleChars)
+        Text(
+          ch,
+          style: TextStyle(
+            fontFamily: AppFonts.display,
+            fontSize: 28,
+            height: 1.05,
+            color: AppColors.onSurface,
+          ),
+        ),
+    ];
+    final staticDigits = [
+      for (var i = 0; i < yearDigits.length; i += 1)
+        _YearFlipDigit(digit: yearDigits[i], isLast: i == yearDigits.length - 1),
+    ];
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -363,30 +402,61 @@ class _Hero extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Text(
-                    '数日子',
-                    style: TextStyle(fontFamily: AppFonts.display, fontSize: 28, height: 1.05, color: AppColors.onSurface),
+                  RepaintBoundary(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < titleWidgets.length; i += 1)
+                          AnimatedBuilder(
+                            animation: _titleMotion,
+                            child: titleWidgets[i],
+                            builder: (context, child) {
+                              final phase = _titleMotion.value * math.pi * 2;
+                              return Transform.translate(
+                                offset: Offset(0, math.sin(phase - i * 0.85) * 1.5),
+                                child: child,
+                              );
+                            },
+                          ),
+                      ],
+                    ),
                   ),
                   const SizedBox(width: 8),
+                  // 翻页日历计数纸签风格的年份牌，静态预构建，仅末位做轻量位移，零重建更流畅
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 1),
-                    child: Text(
-                      '${day.year}',
-                      style: TextStyle(
-                        fontFamily: AppFonts.display,
-                        fontSize: 19,
-                        height: 1,
-                        fontWeight: FontWeight.w700,
-                        fontStyle: FontStyle.italic,
-                        letterSpacing: -0.6,
-                        color: AppColors.primary,
-                      ),
+                    padding: const EdgeInsets.only(bottom: 2),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < staticDigits.length; i += 1) ...[
+                          if (i > 0) const SizedBox(width: 2.5),
+                          if (i == staticDigits.length - 1)
+                            RepaintBoundary(
+                              child: AnimatedBuilder(
+                                animation: _titleMotion,
+                                child: staticDigits[i],
+                                builder: (context, child) {
+                                  final pulse = (math.sin(_titleMotion.value * math.pi * 2) + 1) * 0.5;
+                                  return Transform.translate(
+                                    offset: Offset(0, -pulse * 1.2),
+                                    child: child,
+                                  );
+                                },
+                              ),
+                            )
+                          else
+                            staticDigits[i],
+                        ],
+                      ],
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 5),
-              Text(day.ganzhiLine, style: TextStyle(fontSize: 12.5, color: AppColors.onVariant)),
+              Text(
+                day.ganzhiLine,
+                style: TextStyle(fontSize: 12, color: AppColors.onVariant.withValues(alpha: 0.70)),
+              ),
             ],
           ),
         ),
@@ -396,7 +466,7 @@ class _Hero extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
-            onTap: onOpenMonth,
+            onTap: widget.onOpenMonth,
             child: Container(
               constraints: const BoxConstraints(minWidth: 66, minHeight: 54),
               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
@@ -434,6 +504,56 @@ class _Hero extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _YearFlipDigit extends StatelessWidget {
+  const _YearFlipDigit({
+    required this.digit,
+    required this.isLast,
+  });
+
+  final String digit;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 15,
+      height: 20,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AppColors.primaryContainer.withValues(alpha: isLast ? 0.86 : 0.68),
+        borderRadius: BorderRadius.circular(4.5),
+        border: Border.all(
+          color: AppColors.primary.withValues(alpha: isLast ? 0.36 : 0.20),
+          width: 0.75,
+        ),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            child: Container(
+              height: 0.6,
+              color: AppColors.surfaceLow.withValues(alpha: 0.78),
+            ),
+          ),
+          Text(
+            digit,
+            style: TextStyle(
+              fontFamily: AppFonts.display,
+              fontSize: 13.5,
+              height: 1,
+              fontWeight: FontWeight.w700,
+              color: AppColors.primary,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1032,7 +1152,11 @@ class _LunarBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final subtleText = AppColors.onVariant.withValues(alpha: 0.72);
+    final subtleText = AppColors.onVariant.withValues(alpha: 0.70);
+    // 第二视觉层级：农历比次要文字更清晰可见，但温和退居大数字之后
+    final lunarColor = Color.lerp(AppColors.onSurface, AppColors.onVariant, 0.30)!;
+    // 第三视觉层级：休/调休保持轻盈克制，不抢眼过农历
+    final restTextColor = Color.lerp(AppColors.onVariant, AppColors.primary, 0.42)!.withValues(alpha: 0.84);
     return SizedBox(
       height: 66,
       child: Row(
@@ -1049,11 +1173,11 @@ class _LunarBlock extends StatelessWidget {
                     day.lunarTitle,
                     style: TextStyle(
                       fontFamily: AppFonts.display,
-                      fontSize: 13,
+                      fontSize: 14,
                       height: 1.1,
-                      fontWeight: FontWeight.w400,
+                      fontWeight: FontWeight.w500,
                       letterSpacing: 0.6,
-                      color: AppColors.onVariant,
+                      color: lunarColor,
                     ),
                   ),
                   FittedBox(
@@ -1096,10 +1220,14 @@ class _LunarBlock extends StatelessWidget {
                 children: [
                   if (day.restMark.isNotEmpty)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
                       decoration: BoxDecoration(
-                        color: AppColors.primaryContainer.withValues(alpha: 0.65),
-                        borderRadius: BorderRadius.circular(6),
+                        color: AppColors.primaryContainer.withValues(alpha: 0.34),
+                        borderRadius: BorderRadius.circular(5),
+                        border: Border.all(
+                          color: AppColors.primary.withValues(alpha: 0.20),
+                          width: 0.6,
+                        ),
                       ),
                       child: Text(
                         day.restMark,
@@ -1107,8 +1235,8 @@ class _LunarBlock extends StatelessWidget {
                           fontFamily: AppFonts.display,
                           fontSize: 11,
                           height: 1,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.primary.withValues(alpha: 0.85),
+                          fontWeight: FontWeight.w400,
+                          color: restTextColor,
                         ),
                       ),
                     )
