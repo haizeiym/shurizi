@@ -44,7 +44,7 @@ import UserNotifications
               let title = args["title"] as? String,
               let startMs = args["startMillis"] as? Double
         else {
-          result(nil)
+          result(["ok": false, "error": "待办标题或时间无效"])
           return
         }
         let endMs = (args["endMillis"] as? Double) ?? (startMs + 15 * 60 * 1000)
@@ -54,7 +54,7 @@ import UserNotifications
         guard let args = call.arguments as? [String: Any],
               let eventId = args["eventId"] as? String
         else {
-          result(false)
+          result(["ok": false, "error": "日历事件 ID 无效"])
           return
         }
         result(self.deleteCalendarEvent(eventId: eventId))
@@ -100,8 +100,9 @@ import UserNotifications
     return eventStore.defaultCalendarForNewEvents ?? writable.first
   }
 
-  private func addCalendarEvent(title: String, startMs: Double, endMs: Double, description: String) -> String? {
-    guard hasCalendarAccess(), let calendar = findTargetCalendar() else { return nil }
+  private func addCalendarEvent(title: String, startMs: Double, endMs: Double, description: String) -> [String: Any] {
+    guard hasCalendarAccess() else { return ["ok": false, "error": "未授予日历权限"] }
+    guard let calendar = findTargetCalendar() else { return ["ok": false, "error": "未找到可写日历账户"] }
     let event = EKEvent(eventStore: eventStore)
     event.calendar = calendar
     event.title = title
@@ -111,19 +112,28 @@ import UserNotifications
     event.addAlarm(EKAlarm(relativeOffset: 0))
     do {
       try eventStore.save(event, span: .thisEvent)
-      return event.eventIdentifier
+      let isGoogle = calendar.source.title.localizedCaseInsensitiveContains("google")
+      return [
+        "ok": true,
+        "eventId": event.eventIdentifier ?? "",
+        "calendarName": calendar.title,
+        "isGoogle": isGoogle,
+      ]
     } catch {
-      return nil
+      return ["ok": false, "error": error.localizedDescription]
     }
   }
 
-  private func deleteCalendarEvent(eventId: String) -> Bool {
-    guard hasCalendarAccess(), let event = eventStore.event(withIdentifier: eventId) else { return false }
+  private func deleteCalendarEvent(eventId: String) -> [String: Any] {
+    guard hasCalendarAccess() else { return ["ok": false, "error": "未授予日历权限"] }
+    guard let event = eventStore.event(withIdentifier: eventId) else {
+      return ["ok": false, "error": "未找到对应日历事件"]
+    }
     do {
       try eventStore.remove(event, span: .thisEvent)
-      return true
+      return ["ok": true, "error": ""]
     } catch {
-      return false
+      return ["ok": false, "error": error.localizedDescription]
     }
   }
 }

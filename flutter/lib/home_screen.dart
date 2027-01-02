@@ -38,12 +38,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   Timer? midnightTimer;
   Timer? _celebrationTimer;
   Timer? _guideTimer;
+  Timer? _syncResetTimer;
   StreamSubscription<Uri?>? _widgetClickSub;
   List<Todo> todos = [];
   List<Quote> customQuotes = [];
   String quoteSourceUrl = '';
   AppSettings appSettings = const AppSettings();
   SurprisePage? _lastRandomPage;
+  _SyncButtonState _syncState = _SyncButtonState.idle;
+  List<String> _pendingDeleteEventIds = [];
   bool ready = false;
 
   bool get showQuote => todos.isEmpty || todos.every((item) => item.done);
@@ -217,6 +220,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _widgetClickSub?.cancel();
+    _syncResetTimer?.cancel();
     _guideTimer?.cancel();
     _celebrationTimer?.cancel();
     midnightTimer?.cancel();
@@ -236,6 +240,27 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     await syncHomeWidget(day: day, todos: next);
   }
 
+  void _showSyncSnackBar(CalendarSyncResult result) {
+    if (!mounted || result.skipped || result.message.isEmpty) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            result.message,
+            style: TextStyle(fontSize: 13, color: AppColors.onPrimary),
+          ),
+          backgroundColor: result.ok ? AppColors.primary : const Color(0xFFB42318),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(milliseconds: 2200),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          margin: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+        ),
+      );
+  }
+
   Future<void> addTodo() async {
     final draft = await showDialog<({String text, DateTime dueDate})>(
       context: context,
@@ -250,14 +275,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       done: false,
       dueDate: draft.dueDate,
     );
+    CalendarSyncResult? syncResult;
     if (appSettings.syncGoogleCalendar) {
-      final eventId = await syncAddTodoToGoogleCalendar(created);
-      if (eventId != null) {
-        created = created.copyWith(calendarEventId: eventId);
+      syncResult = await syncAddTodoToGoogleCalendar(created);
+      if (syncResult.ok && syncResult.eventId != null) {
+        created = created.copyWith(calendarEventId: syncResult.eventId);
       }
+    } else {
+      _syncState = _SyncButtonState.idle;
     }
     await persist([created, ...todos]);
     await scheduleTodoNotification(created);
+    if (syncResult != null) _showSyncSnackBar(syncResult);
   }
 
   Future<void> toggleTodo(String id) async {
@@ -270,20 +299,26 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
     if (target == null) return;
     var updated = target.copyWith(done: !target.done);
+    CalendarSyncResult? syncResult;
     if (appSettings.syncGoogleCalendar) {
       if (updated.done) {
-        await syncDeleteTodoFromGoogleCalendar(updated);
-        updated = updated.copyWith(clearCalendarEventId: true);
+        syncResult = await syncDeleteTodoFromGoogleCalendar(updated);
+        if (syncResult.ok) {
+          updated = updated.copyWith(clearCalendarEventId: true);
+        }
       } else {
-        final eventId = await syncAddTodoToGoogleCalendar(updated);
-        if (eventId != null) {
-          updated = updated.copyWith(calendarEventId: eventId);
+        syncResult = await syncAddTodoToGoogleCalendar(updated);
+        if (syncResult.ok && syncResult.eventId != null) {
+          updated = updated.copyWith(calendarEventId: syncResult.eventId);
         }
       }
+    } else {
+      _syncState = _SyncButtonState.idle;
     }
     final next = todos.map((item) => item.id == id ? updated : item).toList();
     await persist(next);
     await scheduleTodoNotification(updated);
+    if (syncResult != null) _showSyncSnackBar(syncResult);
   }
 
   Future<void> deleteTodo(String id) async {
@@ -294,11 +329,50 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         break;
       }
     }
-    if (target != null && appSettings.syncGoogleCalendar) {
-      await syncDeleteTodoFromGoogleCalendar(target);
+    CalendarSyncResult? syncResult;
+    if (target != null) {
+      if (appSettings.syncGoogleCalendar) {
+        syncResult = await syncDeleteTodoFromGoogleCalendar(target);
+      } else if (target.calendarEventId != null && target.calendarEventId!.isNotEmpty) {
+        _pendingDeleteEventIds = [..._pendingDeleteEventIds, target.calendarEventId!];
+        _syncState = _SyncButtonState.idle;
+      }
     }
     await persist(todos.where((item) => item.id != id).toList());
     await cancelTodoNotification(id);
+    if (syncResult != null) _showSyncSnackBar(syncResult);
+  }
+
+  Future<void> manualSyncGoogleCalendar() async {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const _BlockingSyncDialog(),
+    );
+    BatchCalendarSyncResult result;
+    try {
+      result = await syncAllTodosWithGoogleCalendar(
+        todos: todos,
+        pendingDeleteEventIds: _pendingDeleteEventIds,
+        timeout: const Duration(seconds: 15),
+      );
+    } finally {
+      if (mounted && Navigator.of(context, rootNavigator: true).canPop()) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+    }
+    if (!mounted) return;
+    _pendingDeleteEventIds = result.remainingDeleteIds;
+    _syncResetTimer?.cancel();
+    setState(() {
+      _syncState = result.ok ? _SyncButtonState.success : _SyncButtonState.error;
+    });
+    _syncResetTimer = Timer(const Duration(seconds: 4), () {
+      if (!mounted) return;
+      setState(() => _syncState = _SyncButtonState.idle);
+    });
+    await persist(result.todos);
+    _showSyncSnackBar(CalendarSyncResult(ok: result.ok, message: result.message));
   }
 
   Future<void> openCompletedTodos() async {
@@ -477,7 +551,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                                       onAdd: addTodo,
                                       onTripleTap: openQuoteManager,
                                     )
-                                  : _TodoPanel(key: const ValueKey('todo'), todos: todos, onAdd: addTodo, onToggle: toggleTodo),
+                                  : _TodoPanel(
+                                      key: const ValueKey('todo'),
+                                      todos: todos,
+                                      onAdd: addTodo,
+                                      onToggle: toggleTodo,
+                                      showSyncButton: !appSettings.syncGoogleCalendar,
+                                      syncState: _syncState,
+                                      onSync: manualSyncGoogleCalendar,
+                                    ),
                             ),
                         ],
                       ),
@@ -2251,11 +2333,25 @@ class _DynamicRunnerPainter extends CustomPainter {
   }
 }
 
+enum _SyncButtonState { idle, success, error }
+
 class _TodoPanel extends StatefulWidget {
-  const _TodoPanel({super.key, required this.todos, required this.onAdd, required this.onToggle});
+  const _TodoPanel({
+    super.key,
+    required this.todos,
+    required this.onAdd,
+    required this.onToggle,
+    required this.showSyncButton,
+    required this.syncState,
+    required this.onSync,
+  });
+
   final List<Todo> todos;
   final VoidCallback onAdd;
   final ValueChanged<String> onToggle;
+  final bool showSyncButton;
+  final _SyncButtonState syncState;
+  final VoidCallback onSync;
 
   @override
   State<_TodoPanel> createState() => _TodoPanelState();
@@ -2369,7 +2465,19 @@ class _TodoPanelState extends State<_TodoPanel> {
               alignment: Alignment.center,
               children: [
                 Text('待办', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.onSurface)),
-                Align(alignment: Alignment.centerRight, child: _AddButton(onAdd: widget.onAdd)),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (widget.showSyncButton) ...[
+                        _SyncButton(state: widget.syncState, onTap: widget.onSync),
+                        const SizedBox(width: 8),
+                      ],
+                      _AddButton(onAdd: widget.onAdd),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -2845,6 +2953,104 @@ class _QuoteManagerDialogState extends State<_QuoteManagerDialog> {
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('关闭')),
       ],
+    );
+  }
+}
+
+class _SyncButton extends StatelessWidget {
+  const _SyncButton({required this.state, required this.onTap});
+  final _SyncButtonState state;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = switch (state) {
+      _SyncButtonState.idle => AppColors.primaryContainer,
+      _SyncButtonState.success => const Color(0xFFD9F0DF),
+      _SyncButtonState.error => const Color(0xFFFADAD6),
+    };
+    final fg = switch (state) {
+      _SyncButtonState.idle => AppColors.onPrimaryContainer,
+      _SyncButtonState.success => const Color(0xFF1E6B34),
+      _SyncButtonState.error => const Color(0xFFB42318),
+    };
+    return Semantics(
+      button: true,
+      label: '同步 Google 日历',
+      child: SizedBox(
+        width: 40,
+        height: 40,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeOutCubic,
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: onTap,
+              child: Center(child: Icon(Icons.sync_rounded, size: 20, color: fg)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BlockingSyncDialog extends StatelessWidget {
+  const _BlockingSyncDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      child: Dialog(
+        backgroundColor: Colors.transparent,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceLow,
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.onSurface.withValues(alpha: 0.16),
+                blurRadius: 24,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 28,
+                height: 28,
+                child: CircularProgressIndicator(strokeWidth: 2.8, color: AppColors.primary),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                '正在同步至 Google 日历...',
+                style: TextStyle(
+                  fontFamily: AppFonts.display,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.onSurface,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '请稍候，同步期间请勿操作',
+                style: TextStyle(fontSize: 12, color: AppColors.onVariant),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

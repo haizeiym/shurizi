@@ -237,14 +237,14 @@ class _SettingsDialogState extends State<SettingsDialog> {
   String _calendarSubtitle() {
     final status = calendarStatus;
     if (status == null || !status.supported) {
-      return '在 Android / iOS 设备上自动将待办增删同步至 Google 日历';
+      return '开启后自动同步 Google 日历，关闭时可在待办栏手动同步';
     }
-    if (!settings.syncGoogleCalendar) return '已关闭待办与 Google 日历同步';
+    if (!settings.syncGoogleCalendar) return '已关闭，可在待办面板点击同步按钮手动同步';
     if (!status.granted) return '开启后将请求日历权限并优先绑定 Google 日历';
     if (status.calendarName.isEmpty) return '已授权，未检测到可写日历账户';
     return status.isGoogle
-        ? '已连接 Google 日历：${status.calendarName}'
-        : '已连接系统日历：${status.calendarName}';
+        ? '已开启自动同步（Google 日历：${status.calendarName}）'
+        : '已开启自动同步（系统日历：${status.calendarName}）';
   }
 
   @override
@@ -350,7 +350,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('同步 Google 日历', style: TextStyle(fontSize: 13.5, color: AppColors.onSurface)),
+                              Text('自动同步', style: TextStyle(fontSize: 13.5, color: AppColors.onSurface)),
                               const SizedBox(height: 2),
                               Text(
                                 _calendarSubtitle(),

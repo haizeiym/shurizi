@@ -352,7 +352,7 @@ class AppSettings {
     this.leftSwipePage = SurprisePage.settings,
     this.rightSwipePage = SurprisePage.completedTodos,
     this.themeId = 'cinnabar',
-    this.syncGoogleCalendar = true,
+    this.syncGoogleCalendar = false,
   });
 
   /// 为 null 时长按打开「全部页面预览列表」，否则直接打开指定页面
@@ -407,7 +407,7 @@ class AppSettings {
       leftSwipePage: SurprisePage.fromName(raw['leftSwipePage'], SurprisePage.settings),
       rightSwipePage: SurprisePage.fromName(raw['rightSwipePage'], SurprisePage.completedTodos),
       themeId: themeId,
-      syncGoogleCalendar: raw['syncGoogleCalendar'] is bool ? raw['syncGoogleCalendar'] as bool : true,
+      syncGoogleCalendar: raw['syncGoogleCalendar'] is bool ? raw['syncGoogleCalendar'] as bool : false,
     );
   }
 }
