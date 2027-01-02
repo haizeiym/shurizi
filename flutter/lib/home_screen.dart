@@ -253,14 +253,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     await cancelTodoNotification(id);
   }
 
-  Future<void> clearCompletedTodos() async {
-    final completedIds = todos.where((item) => item.done).map((item) => item.id).toList();
-    await persist(todos.where((item) => !item.done).toList());
-    for (final id in completedIds) {
-      await cancelTodoNotification(id);
-    }
-  }
-
   Future<void> openCompletedTodos() async {
     await showDialog<void>(
       context: context,
@@ -268,7 +260,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         todos: todos,
         onRestore: toggleTodo,
         onDelete: deleteTodo,
-        onClearAll: clearCompletedTodos,
       ),
     );
   }
@@ -2212,27 +2203,117 @@ class _DynamicRunnerPainter extends CustomPainter {
   }
 }
 
-class _TodoPanel extends StatelessWidget {
+class _TodoPanel extends StatefulWidget {
   const _TodoPanel({super.key, required this.todos, required this.onAdd, required this.onToggle});
   final List<Todo> todos;
   final VoidCallback onAdd;
   final ValueChanged<String> onToggle;
 
   @override
+  State<_TodoPanel> createState() => _TodoPanelState();
+}
+
+class _TodoPanelState extends State<_TodoPanel> {
+  static const _allKey = '__all__';
+  String? selectedKey;
+
+  Widget _buildModeChip({required String label, required bool active, required VoidCallback onTap}) {
+    return Material(
+      color: active ? AppColors.primaryContainer : AppColors.surface,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+              color: active ? AppColors.primary : AppColors.onVariant,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTodoTile(Todo item, int colorIndex, {bool timeOnly = false}) {
+    final timeLabel = item.dueDate == null
+        ? null
+        : timeOnly
+            ? formatTimeHms(item.dueDate!)
+            : formatDueDate(item.dueDate!);
+    return Material(
+      color: todoTints[colorIndex % todoTints.length],
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => widget.onToggle(item.id),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 42),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                Container(
+                  width: 16,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(color: AppColors.primary, width: 1.5),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.text,
+                        style: TextStyle(
+                          fontSize: 15,
+                          color: AppColors.onSurface,
+                        ),
+                      ),
+                      if (timeLabel != null)
+                        Text(
+                          timeLabel,
+                          style: TextStyle(fontSize: 11, color: AppColors.onVariant),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final pending = todos.where((item) => !item.done).toList()
-      ..sort((a, b) {
-        if (a.dueDate == null && b.dueDate == null) return a.id.compareTo(b.id);
-        if (a.dueDate == null) return 1;
-        if (b.dueDate == null) return -1;
-        final cmp = a.dueDate!.compareTo(b.dueDate!);
-        return cmp != 0 ? cmp : a.id.compareTo(b.id);
-      });
+    final pending = sortTodosByTime(widget.todos.where((item) => !item.done));
+    final groups = groupTodosByDate(pending);
+    final activeKey = selectedKey == _allKey
+        ? _allKey
+        : groups.any((g) => g.key == selectedKey)
+            ? selectedKey
+            : nearestDateKey(groups);
+    final isAll = activeKey == _allKey || activeKey == null;
+    final visibleItems = isAll
+        ? pending
+        : groups.firstWhere((g) => g.key == activeKey, orElse: () => groups.first).items;
+
     return Container(
       margin: const EdgeInsets.only(top: 14),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(color: AppColors.surfaceLow, borderRadius: BorderRadius.circular(28)),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(
             height: 40,
@@ -2240,59 +2321,38 @@ class _TodoPanel extends StatelessWidget {
               alignment: Alignment.center,
               children: [
                 Text('待办', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.onSurface)),
-                Align(alignment: Alignment.centerRight, child: _AddButton(onAdd: onAdd)),
+                Align(alignment: Alignment.centerRight, child: _AddButton(onAdd: widget.onAdd)),
               ],
             ),
           ),
-          for (var i = 0; i < pending.length; i += 1)
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _buildModeChip(
+                  label: '全部',
+                  active: isAll,
+                  onTap: () => setState(() => selectedKey = _allKey),
+                ),
+                for (final g in groups) ...[
+                  const SizedBox(width: 6),
+                  _buildModeChip(
+                    label: g.label,
+                    active: !isAll && activeKey == g.key,
+                    onTap: () => setState(() => selectedKey = g.key),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          for (var i = 0; i < visibleItems.length; i += 1)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Material(
-                color: todoTints[i % todoTints.length],
-                borderRadius: BorderRadius.circular(14),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () => onToggle(pending[i].id),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 42),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 16,
-                            height: 16,
-                            decoration: BoxDecoration(
-                              color: Colors.transparent,
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: AppColors.primary, width: 1.5),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  pending[i].text,
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    color: AppColors.onSurface,
-                                  ),
-                                ),
-                                if (pending[i].dueDate != null)
-                                  Text(
-                                    formatDueDate(pending[i].dueDate!),
-                                    style: TextStyle(fontSize: 11, color: AppColors.onVariant),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+              child: _buildTodoTile(
+                visibleItems[i],
+                i,
+                timeOnly: !isAll && visibleItems[i].dueDate != null,
               ),
             ),
         ],
@@ -2784,7 +2844,7 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
   @override
   void initState() {
     super.initState();
-    dueDate = minAllowedDueDate();
+    dueDate = defaultDueDate();
   }
 
   @override
@@ -2839,41 +2899,54 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: AppColors.surfaceLow,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+      titlePadding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
+      contentPadding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+      actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      title: Text('记下今天要做的事', style: TextStyle(fontFamily: AppFonts.display, fontSize: 24, color: AppColors.onSurface)),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TextField(
-            controller: controller,
-            maxLength: 24,
-            autofocus: true,
-            decoration: InputDecoration(
-              hintText: '例如：整理年终清单',
-              counterText: '',
-              filled: true,
-              fillColor: AppColors.surface,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppColors.outline)),
+      title: Text('记下今天要做的事', style: TextStyle(fontFamily: AppFonts.display, fontSize: 25, color: AppColors.onSurface)),
+      content: SizedBox(
+        width: 350,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: controller,
+              maxLength: 24,
+              autofocus: true,
+              style: TextStyle(fontSize: 16, color: AppColors.onSurface),
+              decoration: InputDecoration(
+                hintText: '例如：整理年终清单',
+                counterText: '',
+                filled: true,
+                fillColor: AppColors.surface,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: AppColors.outline)),
+              ),
+              onSubmitted: (_) => submit(),
             ),
-            onSubmitted: (_) => submit(),
-          ),
-          const SizedBox(height: 12),
-          _PickerTile(label: '日期', value: formatDateOnly(dueDate), onTap: pickDate),
-          const SizedBox(height: 8),
-          _PickerTile(label: '时间', value: formatTimeHms(dueDate), onTap: pickTime),
-          if (errorText != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8, left: 2),
-              child: Text(errorText!, style: const TextStyle(fontSize: 12, color: Color(0xFFB42318))),
-            ),
-        ],
+            const SizedBox(height: 16),
+            _PickerTile(label: '日期', value: formatDateOnly(dueDate), onTap: pickDate),
+            const SizedBox(height: 10),
+            _PickerTile(label: '时间', value: formatTimeHms(dueDate), onTap: pickTime),
+            if (errorText != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 10, left: 2),
+                child: Text(errorText!, style: const TextStyle(fontSize: 12.5, color: Color(0xFFB42318))),
+              ),
+          ],
+        ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('取消')),
         FilledButton(
           onPressed: submit,
-          style: FilledButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: AppColors.onPrimary),
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: AppColors.onPrimary,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          ),
           child: const Text('加入'),
         ),
       ],

@@ -55,11 +55,81 @@ DateTime minAllowedDueDate([DateTime? now]) {
   return DateTime(target.year, target.month, target.day, target.hour, target.minute, target.second);
 }
 
+DateTime defaultDueDate([DateTime? now]) {
+  final target = (now ?? DateTime.now()).add(const Duration(minutes: 10));
+  return DateTime(target.year, target.month, target.day, target.hour, target.minute, target.second);
+}
+
 String formatDateOnly(DateTime date) => '${date.year}年${date.month}月${date.day}日';
 
 String formatTimeHms(DateTime date) => '${_pad2(date.hour)}:${_pad2(date.minute)}:${_pad2(date.second)}';
 
 String formatDueDate(DateTime date) => '${formatDateOnly(date)} ${formatTimeHms(date)}';
+
+typedef TodoDateGroup = ({String key, String label, DateTime? date, List<Todo> items});
+
+List<Todo> sortTodosByTime(Iterable<Todo> source) {
+  final list = source.toList()
+    ..sort((a, b) {
+      if (a.dueDate == null && b.dueDate == null) return a.id.compareTo(b.id);
+      if (a.dueDate == null) return 1;
+      if (b.dueDate == null) return -1;
+      final cmp = a.dueDate!.compareTo(b.dueDate!);
+      return cmp != 0 ? cmp : a.id.compareTo(b.id);
+    });
+  return list;
+}
+
+List<TodoDateGroup> groupTodosByDate(List<Todo> sortedTodos, [DateTime? now]) {
+  final today = dateOnly(now ?? DateTime.now());
+  final map = <String, List<Todo>>{};
+  final dates = <String, DateTime?>{};
+  for (final item in sortedTodos) {
+    final d = item.dueDate == null ? null : dateOnly(item.dueDate!);
+    final key = d == null ? 'none' : '${d.year}-${_pad2(d.month)}-${_pad2(d.day)}';
+    map.putIfAbsent(key, () => []).add(item);
+    dates[key] = d;
+  }
+  return [
+    for (final entry in map.entries)
+      (
+        key: entry.key,
+        label: _formatDateChipLabel(dates[entry.key], today),
+        date: dates[entry.key],
+        items: entry.value,
+      ),
+  ];
+}
+
+String _formatDateChipLabel(DateTime? date, DateTime today) {
+  if (date == null) return '未设日期';
+  if (date.year == today.year && date.month == today.month && date.day == today.day) {
+    return '今日';
+  }
+  if (date.year == today.year) {
+    return '${date.month}月${date.day}日';
+  }
+  return '${date.year}年${date.month}月${date.day}日';
+}
+
+String? nearestDateKey(List<TodoDateGroup> groups, [DateTime? now]) {
+  if (groups.isEmpty) return null;
+  final today = dateOnly(now ?? DateTime.now());
+  TodoDateGroup? best;
+  int? bestDiff;
+  for (final g in groups) {
+    final d = g.date;
+    if (d == null) continue;
+    final diff = d.difference(today).inDays.abs();
+    if (best == null ||
+        diff < bestDiff! ||
+        (diff == bestDiff && !d.isBefore(today) && best.date!.isBefore(today))) {
+      best = g;
+      bestDiff = diff;
+    }
+  }
+  return best?.key ?? groups.first.key;
+}
 
 class Quote {
   const Quote({
