@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'store_update.dart';
 import 'theme.dart';
 import 'types.dart';
 
@@ -164,6 +165,8 @@ class SettingsDialog extends StatefulWidget {
 class _SettingsDialogState extends State<SettingsDialog> {
   late AppSettings settings;
   bool checkingUpdate = false;
+  bool hasStoreUpdate = false;
+  bool canInAppUpdate = false;
   String? updateMessage;
 
   @override
@@ -181,13 +184,32 @@ class _SettingsDialogState extends State<SettingsDialog> {
     setState(() {
       checkingUpdate = true;
       updateMessage = null;
+      hasStoreUpdate = false;
+      canInAppUpdate = false;
     });
-    await Future<void>.delayed(const Duration(milliseconds: 500));
+    final res = await checkForStoreUpdate(
+      currentVersion: appVersionName,
+      currentBuild: appBuildNumber,
+    );
     if (!mounted) return;
     setState(() {
       checkingUpdate = false;
-      updateMessage = '当前已是最新版本（v$appVersionName+$appBuildNumber）';
+      hasStoreUpdate = res.hasUpdate;
+      canInAppUpdate = res.canInAppUpdate;
+      updateMessage = res.message;
     });
+  }
+
+  Future<void> _goUpdate() async {
+    final ok = await startStoreUpdate(preferInApp: canInAppUpdate);
+    if (!mounted || ok) return;
+    setState(() => updateMessage = '无法打开 Google Play，请确认设备已安装商店或浏览器。');
+  }
+
+  Future<void> _openStore() async {
+    final ok = await openGooglePlayStore();
+    if (!mounted || ok) return;
+    setState(() => updateMessage = '无法打开 Google Play 商店页。');
   }
 
   @override
@@ -302,6 +324,20 @@ class _SettingsDialogState extends State<SettingsDialog> {
                       children: [
                         Text('软件更新', style: TextStyle(fontSize: 13, color: AppColors.onVariant)),
                         const Spacer(),
+                        if (hasStoreUpdate) ...[
+                          FilledButton(
+                            onPressed: _goUpdate,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: AppColors.onPrimary,
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: const Text('立即更新', style: TextStyle(fontSize: 12)),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
                         FilledButton.tonal(
                           onPressed: checkingUpdate ? null : _checkUpdate,
                           style: FilledButton.styleFrom(
@@ -315,9 +351,32 @@ class _SettingsDialogState extends State<SettingsDialog> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Text('Google Play', style: TextStyle(fontSize: 13, color: AppColors.onVariant)),
+                        const Spacer(),
+                        TextButton.icon(
+                          onPressed: _openStore,
+                          icon: Icon(Icons.open_in_new_rounded, size: 14, color: AppColors.primary),
+                          label: Text('前往商店页', style: TextStyle(fontSize: 12, color: AppColors.primary)),
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                        ),
+                      ],
+                    ),
                     if (updateMessage != null) ...[
                       const SizedBox(height: 6),
-                      Text(updateMessage!, style: const TextStyle(fontSize: 11.5, color: Color(0xFF2F6B3A))),
+                      Text(
+                        updateMessage!,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: hasStoreUpdate ? AppColors.primary : const Color(0xFF2F6B3A),
+                        ),
+                      ),
                     ],
                   ],
                 ),

@@ -1,0 +1,7 @@
+# 复制本文件为 android/key.properties 并填入你生成的上传签名密钥信息（请勿提交 key.properties 与 .jks 到 Git）
+# 生成密钥示例：
+# keytool -genkey -v -keystore android/app/upload-keystore.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+storePassword=YOUR_STORE_PASSWORD
+keyPassword=YOUR_KEY_PASSWORD
+keyAlias=upload
+storeFile=upload-keystore.jks

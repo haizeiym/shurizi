@@ -81,7 +81,7 @@
 #### 3. 设置页面（`settings_dialog.dart`）
 - **惊喜按钮手势设置**：分别自定义长按（全部页面预览列表或指定页面）、左滑、右滑打开的目标页面，配置持久化保存（`shurizi.settings`）
 - **主题色切换**：内置朱砂棕、松烟青、靛蓝墨、琥珀金 4 套完整纸感主题色，切换时同步联动**页面背景色、卡片浅底、顶部区与全界面所有字体颜色、待办淡色底及三条轨道主题渐变色**，同时保持居中大日期数字高对比醒目突出，实时生效并持久化
-- **版本信息与软件更新**：展示当前应用版本与构建号，支持检查更新反馈
+- **版本信息与软件更新（Google Play 上架与更新跳转，`store_update.dart`）**：展示当前应用版本与构建号，支持通过 Google Play In-App Updates API（`in_app_update`）检测并拉起应用内更新，同时提供「前往商店页」直达 `market://details?id=com.shurizi.app`（自动回退网页版 Google Play 商店）；Android Release 已配置 `key.properties` 正式签名模板、R8 混淆保护规则与 AAB 打包支持
 
 ---
 
