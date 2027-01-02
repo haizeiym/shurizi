@@ -51,14 +51,14 @@ class PagePreviewDialog extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Text(
+                Text(
                   '页面预览',
                   style: TextStyle(fontFamily: AppFonts.display, fontSize: 22, color: AppColors.onSurface),
                 ),
                 const Spacer(),
                 IconButton(
                   onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close, size: 20, color: AppColors.onVariant),
+                  icon: Icon(Icons.close, size: 20, color: AppColors.onVariant),
                   visualDensity: VisualDensity.compact,
                 ),
               ],
@@ -121,7 +121,7 @@ class _PreviewTile extends StatelessWidget {
                   children: [
                     Text(
                       page.label,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: AppFonts.display,
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
@@ -133,12 +133,12 @@ class _PreviewTile extends StatelessWidget {
                       summary,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11.5, color: AppColors.onVariant),
+                      style: TextStyle(fontSize: 11.5, color: AppColors.onVariant),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.onVariant),
+              Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.onVariant),
             ],
           ),
         ),
@@ -209,11 +209,11 @@ class _SettingsDialogState extends State<SettingsDialog> {
             children: [
               Row(
                 children: [
-                  const Text('设置', style: TextStyle(fontFamily: AppFonts.display, fontSize: 22, color: AppColors.onSurface)),
+                  Text('设置', style: TextStyle(fontFamily: AppFonts.display, fontSize: 22, color: AppColors.onSurface)),
                   const Spacer(),
                   IconButton(
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close, size: 20, color: AppColors.onVariant),
+                    icon: Icon(Icons.close, size: 20, color: AppColors.onVariant),
                     visualDensity: VisualDensity.compact,
                   ),
                 ],
@@ -289,9 +289,9 @@ class _SettingsDialogState extends State<SettingsDialog> {
                   children: [
                     Row(
                       children: [
-                        const Text('版本信息', style: TextStyle(fontSize: 13, color: AppColors.onVariant)),
+                        Text('版本信息', style: TextStyle(fontSize: 13, color: AppColors.onVariant)),
                         const Spacer(),
-                        const Text(
+                        Text(
                           '数日子 v$appVersionName ($appBuildNumber)',
                           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.onSurface),
                         ),
@@ -300,7 +300,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        const Text('软件更新', style: TextStyle(fontSize: 13, color: AppColors.onVariant)),
+                        Text('软件更新', style: TextStyle(fontSize: 13, color: AppColors.onVariant)),
                         const Spacer(),
                         FilledButton.tonal(
                           onPressed: checkingUpdate ? null : _checkUpdate,
@@ -338,7 +338,7 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.onVariant),
+      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.onVariant),
     );
   }
 }
@@ -366,7 +366,7 @@ class _GestureDropdownRow<T> extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Text(label, style: const TextStyle(fontSize: 13.5, color: AppColors.onSurface)),
+          Text(label, style: TextStyle(fontSize: 13.5, color: AppColors.onSurface)),
           const Spacer(),
           DropdownButtonHideUnderline(
             child: DropdownButton<T>(

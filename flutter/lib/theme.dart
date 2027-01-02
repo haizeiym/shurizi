@@ -8,6 +8,14 @@ class AppThemePreset {
     required this.onPrimary,
     required this.primaryContainer,
     required this.onPrimaryContainer,
+    required this.surface,
+    required this.surfaceLow,
+    required this.onSurface,
+    required this.heroDay,
+    required this.onVariant,
+    required this.outline,
+    required this.monthCardBg,
+    required this.todoTints,
   });
 
   final String id;
@@ -16,6 +24,14 @@ class AppThemePreset {
   final Color onPrimary;
   final Color primaryContainer;
   final Color onPrimaryContainer;
+  final Color surface;
+  final Color surfaceLow;
+  final Color onSurface;
+  final Color heroDay;
+  final Color onVariant;
+  final Color outline;
+  final Color monthCardBg;
+  final List<Color> todoTints;
 }
 
 const appThemePresets = <AppThemePreset>[
@@ -26,30 +42,82 @@ const appThemePresets = <AppThemePreset>[
     onPrimary: Color(0xFFFFF8F3),
     primaryContainer: Color(0xFFF3D2C6),
     onPrimaryContainer: Color(0xFF3B140E),
+    surface: Color(0xFFF7F1E8),
+    surfaceLow: Color(0xFFFFFAF4),
+    onSurface: Color(0xFF2B201A),
+    heroDay: Color(0xFF180C07),
+    onVariant: Color(0xFF6D6258),
+    outline: Color(0xFFD8CBBD),
+    monthCardBg: Color(0xFFF6E4D8),
+    todoTints: [
+      Color(0xFFF8E4DC),
+      Color(0xFFE4EEDC),
+      Color(0xFFF3EAD3),
+      Color(0xFFEFE4D6),
+    ],
   ),
   AppThemePreset(
     id: 'pine',
     name: '松烟青',
     primary: Color(0xFF2F5D4E),
     onPrimary: Color(0xFFF4FBF7),
-    primaryContainer: Color(0xFFD5E9DF),
+    primaryContainer: Color(0xFFD3E7DD),
     onPrimaryContainer: Color(0xFF123026),
+    surface: Color(0xFFECF3EE),
+    surfaceLow: Color(0xFFF7FCF8),
+    onSurface: Color(0xFF192B24),
+    heroDay: Color(0xFF0A2018),
+    onVariant: Color(0xFF536A61),
+    outline: Color(0xFFC2D4CA),
+    monthCardBg: Color(0xFFDCECE3),
+    todoTints: [
+      Color(0xFFDDEEE4),
+      Color(0xFFE6EFE2),
+      Color(0xFFDFECEA),
+      Color(0xFFE8EFE7),
+    ],
   ),
   AppThemePreset(
     id: 'indigo',
     name: '靛蓝墨',
     primary: Color(0xFF2E4A7A),
     onPrimary: Color(0xFFF5F8FF),
-    primaryContainer: Color(0xFFD6E2F5),
+    primaryContainer: Color(0xFFD5E1F4),
     onPrimaryContainer: Color(0xFF142442),
+    surface: Color(0xFFEDF1F7),
+    surfaceLow: Color(0xFFF7FAFF),
+    onSurface: Color(0xFF182438),
+    heroDay: Color(0xFF0A162B),
+    onVariant: Color(0xFF54637A),
+    outline: Color(0xFFC4CFE0),
+    monthCardBg: Color(0xFFDDE7F6),
+    todoTints: [
+      Color(0xFFE0E9F7),
+      Color(0xFFE3EEF2),
+      Color(0xFFE6E5F5),
+      Color(0xFFE2EBF4),
+    ],
   ),
   AppThemePreset(
     id: 'amber',
     name: '琥珀金',
     primary: Color(0xFF8A5A1E),
     onPrimary: Color(0xFFFFFAF2),
-    primaryContainer: Color(0xFFF3E2C6),
+    primaryContainer: Color(0xFFF2DFC0),
     onPrimaryContainer: Color(0xFF3D2508),
+    surface: Color(0xFFF6F0E2),
+    surfaceLow: Color(0xFFFFFBF0),
+    onSurface: Color(0xFF2D2214),
+    heroDay: Color(0xFF1C1306),
+    onVariant: Color(0xFF73634D),
+    outline: Color(0xFFDCCCB2),
+    monthCardBg: Color(0xFFF4E4CA),
+    todoTints: [
+      Color(0xFFF6E7CE),
+      Color(0xFFECEFD9),
+      Color(0xFFF4E2D0),
+      Color(0xFFF0E6D2),
+    ],
   ),
 ];
 
@@ -65,17 +133,28 @@ class AppColors {
   static Color onPrimary = const Color(0xFFFFF8F3);
   static Color primaryContainer = const Color(0xFFF3D2C6);
   static Color onPrimaryContainer = const Color(0xFF3B140E);
-  static const surface = Color(0xFFF7F1E8);
-  static const surfaceLow = Color(0xFFFFFAF4);
-  static const onSurface = Color(0xFF241C16);
-  static const onVariant = Color(0xFF6D6258);
-  static const outline = Color(0xFFD8CBBD);
+  static Color surface = const Color(0xFFF7F1E8);
+  static Color surfaceLow = const Color(0xFFFFFAF4);
+  static Color onSurface = const Color(0xFF2B201A);
+  static Color heroDay = const Color(0xFF180C07);
+  static Color onVariant = const Color(0xFF6D6258);
+  static Color outline = const Color(0xFFD8CBBD);
+  static Color monthCardBg = const Color(0xFFF6E4D8);
+  static List<Color> todoTints = appThemePresets.first.todoTints;
 
   static void applyPreset(AppThemePreset preset) {
     primary = preset.primary;
     onPrimary = preset.onPrimary;
     primaryContainer = preset.primaryContainer;
     onPrimaryContainer = preset.onPrimaryContainer;
+    surface = preset.surface;
+    surfaceLow = preset.surfaceLow;
+    onSurface = preset.onSurface;
+    heroDay = preset.heroDay;
+    onVariant = preset.onVariant;
+    outline = preset.outline;
+    monthCardBg = preset.monthCardBg;
+    todoTints = preset.todoTints;
   }
 }
 
@@ -83,12 +162,7 @@ class AppFonts {
   static const display = 'Songti SC';
 }
 
-const todoTints = [
-  Color(0xFFF8E4DC),
-  Color(0xFFE4EEDC),
-  Color(0xFFF3EAD3),
-  Color(0xFFEFE4D6),
-];
+List<Color> get todoTints => AppColors.todoTints;
 
 class TrackNodeTheme {
   const TrackNodeTheme({required this.bg, required this.ink, required this.accent});
@@ -149,7 +223,13 @@ const _trackNodeThemes = <String, TrackNodeTheme>{
 };
 
 TrackNodeTheme trackNodeTheme(String name, {required TrackNodeTheme fallback}) {
-  return _trackNodeThemes[name] ?? fallback;
+  final base = _trackNodeThemes[name] ?? fallback;
+  // 保留节点自身特色的同时，融入当前主题基调，使轨道背景与文字随主题自然联动
+  return TrackNodeTheme(
+    bg: Color.lerp(base.bg, AppColors.primaryContainer, 0.32)!,
+    ink: Color.lerp(base.ink, AppColors.primary, 0.28)!,
+    accent: Color.lerp(base.accent, AppColors.primary, 0.30)!,
+  );
 }
 
 ThemeData buildTheme([AppThemePreset? preset]) {

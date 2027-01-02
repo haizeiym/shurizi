@@ -285,6 +285,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark,
       child: Scaffold(
+        backgroundColor: AppColors.surface,
         body: FadeTransition(
           opacity: fade,
           child: SafeArea(
@@ -362,7 +363,7 @@ class _Hero extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  const Text(
+                  Text(
                     '数日子',
                     style: TextStyle(fontFamily: AppFonts.display, fontSize: 28, height: 1.05, color: AppColors.onSurface),
                   ),
@@ -385,13 +386,13 @@ class _Hero extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 5),
-              Text(day.ganzhiLine, style: const TextStyle(fontSize: 12.5, color: AppColors.onVariant)),
+              Text(day.ganzhiLine, style: TextStyle(fontSize: 12.5, color: AppColors.onVariant)),
             ],
           ),
         ),
         const SizedBox(width: 12),
         Material(
-          color: const Color(0xFFF6E4D8),
+          color: AppColors.monthCardBg,
           borderRadius: BorderRadius.circular(16),
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
@@ -417,14 +418,14 @@ class _Hero extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 2),
-                  const Text(
+                  Text(
                     '月',
                     style: TextStyle(
                       fontFamily: AppFonts.display,
                       fontSize: 13,
                       height: 1,
                       fontWeight: FontWeight.w600,
-                      color: Color(0xFF8A3328),
+                      color: AppColors.primary.withValues(alpha: 0.85),
                     ),
                   ),
                 ],
@@ -722,7 +723,7 @@ class _MonthCalendarDialogState extends State<_MonthCalendarDialog> {
                       child: Text(
                         '$displayYear年$displayMonth月',
                         key: ValueKey('title-$displayYear-$displayMonth'),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: AppFonts.display,
                           fontSize: 20,
                           fontWeight: FontWeight.w600,
@@ -750,7 +751,7 @@ class _MonthCalendarDialogState extends State<_MonthCalendarDialog> {
                       ),
                     IconButton(
                       onPressed: () => Navigator.pop(context),
-                      icon: const Icon(Icons.close, size: 20, color: AppColors.onVariant),
+                      icon: Icon(Icons.close, size: 20, color: AppColors.onVariant),
                       visualDensity: VisualDensity.compact,
                       tooltip: '关闭',
                     ),
@@ -898,7 +899,7 @@ class _DayDetailCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   '${detail.solarLabel} · ${detail.weekLabel}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: AppFonts.display,
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
@@ -923,12 +924,12 @@ class _DayDetailCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             '${detail.lunarLabel}  ·  ${detail.animalIcon}${detail.animal}年  ·  ${detail.zodiac}',
-            style: const TextStyle(fontSize: 12, color: AppColors.onSurface),
+            style: TextStyle(fontSize: 12, color: AppColors.onSurface),
           ),
           const SizedBox(height: 2),
           Text(
             detail.ganzhiLine,
-            style: const TextStyle(fontSize: 11, color: AppColors.onVariant),
+            style: TextStyle(fontSize: 11, color: AppColors.onVariant),
           ),
           if (detail.festivals.isNotEmpty || detail.term != null) ...[
             const SizedBox(height: 6),
@@ -950,12 +951,12 @@ class _DayDetailCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             '彭祖百忌：${detail.pengzu}',
-            style: const TextStyle(fontSize: 11, color: AppColors.onVariant),
+            style: TextStyle(fontSize: 11, color: AppColors.onVariant),
           ),
           const SizedBox(height: 2),
           Text(
             '值神 ${detail.tianShen}  ·  ${detail.chongSha}  ·  月相 ${detail.yueXiang}',
-            style: const TextStyle(fontSize: 11, color: AppColors.onVariant),
+            style: TextStyle(fontSize: 11, color: AppColors.onVariant),
           ),
         ],
       ),
@@ -1000,7 +1001,7 @@ class _YiJiRow extends StatelessWidget {
         ),
         const SizedBox(width: 6),
         Expanded(
-          child: Text(text, style: const TextStyle(fontSize: 11.5, height: 1.4, color: AppColors.onSurface)),
+          child: Text(text, style: TextStyle(fontSize: 11.5, height: 1.4, color: AppColors.onSurface)),
         ),
       ],
     );
@@ -1019,7 +1020,7 @@ class _LegendDot extends StatelessWidget {
       children: [
         Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 4),
-        Text(label, style: const TextStyle(fontSize: 10.5, color: AppColors.onVariant)),
+        Text(label, style: TextStyle(fontSize: 10.5, color: AppColors.onVariant)),
       ],
     );
   }
@@ -1046,7 +1047,7 @@ class _LunarBlock extends StatelessWidget {
                 children: [
                   Text(
                     day.lunarTitle,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: AppFonts.display,
                       fontSize: 13,
                       height: 1.1,
@@ -1076,13 +1077,13 @@ class _LunarBlock extends StatelessWidget {
           Center(
             child: Text(
               '${day.day}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: AppFonts.display,
                 fontSize: 64,
                 height: 1,
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w600,
                 letterSpacing: -2,
-                color: AppColors.onSurface,
+                color: AppColors.heroDay,
               ),
             ),
           ),
@@ -1602,7 +1603,7 @@ class _TodoPanel extends StatelessWidget {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                const Text('待办', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.onSurface)),
+                Text('待办', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.onSurface)),
                 Align(alignment: Alignment.centerRight, child: _AddButton(onAdd: onAdd)),
               ],
             ),
@@ -1638,7 +1639,7 @@ class _TodoPanel extends StatelessWidget {
                               children: [
                                 Text(
                                   pending[i].text,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 15,
                                     color: AppColors.onSurface,
                                   ),
@@ -1646,7 +1647,7 @@ class _TodoPanel extends StatelessWidget {
                                 if (pending[i].dueDate != null)
                                   Text(
                                     formatDueDate(pending[i].dueDate!),
-                                    style: const TextStyle(fontSize: 11, color: AppColors.onVariant),
+                                    style: TextStyle(fontSize: 11, color: AppColors.onVariant),
                                   ),
                               ],
                             ),
@@ -1724,12 +1725,12 @@ class _QuotePanelState extends State<_QuotePanel> {
                             widget.quote.cite,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: AppFonts.display,
                               fontSize: 22,
                               height: 1,
                               letterSpacing: 1.6,
-                              color: Color(0xFF3B241C),
+                              color: AppColors.onSurface,
                             ),
                           ),
                         ),
@@ -1761,7 +1762,7 @@ class _QuotePanelState extends State<_QuotePanel> {
             Text(
               widget.quote.text,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontFamily: AppFonts.display, fontSize: 24, height: 37 / 24, color: Color(0xFF2A1B14)),
+              style: TextStyle(fontFamily: AppFonts.display, fontSize: 24, height: 37 / 24, color: AppColors.onSurface),
             ),
           ],
         ),
@@ -1874,7 +1875,7 @@ class _QuoteManagerDialogState extends State<_QuoteManagerDialog> {
     return AlertDialog(
       backgroundColor: AppColors.surfaceLow,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      title: const Text('外部语录管理', style: TextStyle(fontFamily: AppFonts.display, fontSize: 22, color: AppColors.onSurface)),
+      title: Text('外部语录管理', style: TextStyle(fontFamily: AppFonts.display, fontSize: 22, color: AppColors.onSurface)),
       content: SizedBox(
         width: 320,
         child: Column(
@@ -1891,7 +1892,7 @@ class _QuoteManagerDialogState extends State<_QuoteManagerDialog> {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppColors.outline),
+                  borderSide: BorderSide(color: AppColors.outline),
                 ),
               ),
               onSubmitted: (_) => loading ? null : _download(),
@@ -1932,7 +1933,7 @@ class _QuoteManagerDialogState extends State<_QuoteManagerDialog> {
             const SizedBox(height: 12),
             Text(
               '已保存外部语录（${items.length}）',
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.onVariant),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.onVariant),
             ),
             const SizedBox(height: 6),
             if (items.isEmpty)
@@ -1943,7 +1944,7 @@ class _QuoteManagerDialogState extends State<_QuoteManagerDialog> {
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Text(
+                child: Text(
                   '暂无外部语录。支持 JSON（对象数组或字符串数组）及纯文本 / Markdown 链接。',
                   style: TextStyle(fontSize: 12, height: 1.4, color: AppColors.onVariant),
                 ),
@@ -1973,19 +1974,19 @@ class _QuoteManagerDialogState extends State<_QuoteManagerDialog> {
                                   item.text,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 13, color: AppColors.onSurface),
+                                  style: TextStyle(fontSize: 13, color: AppColors.onSurface),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   '${item.cite} · ${item.schoolName}',
-                                  style: const TextStyle(fontSize: 11, color: AppColors.onVariant),
+                                  style: TextStyle(fontSize: 11, color: AppColors.onVariant),
                                 ),
                               ],
                             ),
                           ),
                           IconButton(
                             onPressed: () => _deleteAt(index),
-                            icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.onVariant),
+                            icon: Icon(Icons.delete_outline, size: 18, color: AppColors.onVariant),
                             tooltip: '删除',
                           ),
                         ],
@@ -2103,7 +2104,7 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
     return AlertDialog(
       backgroundColor: AppColors.surfaceLow,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      title: const Text('记下今天要做的事', style: TextStyle(fontFamily: AppFonts.display, fontSize: 24, color: AppColors.onSurface)),
+      title: Text('记下今天要做的事', style: TextStyle(fontFamily: AppFonts.display, fontSize: 24, color: AppColors.onSurface)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2117,7 +2118,7 @@ class _AddTodoDialogState extends State<_AddTodoDialog> {
               counterText: '',
               filled: true,
               fillColor: AppColors.surface,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.outline)),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: AppColors.outline)),
             ),
             onSubmitted: (_) => submit(),
           ),
@@ -2167,9 +2168,9 @@ class _PickerTile extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Text(label, style: const TextStyle(fontSize: 14, color: AppColors.onVariant)),
+              Text(label, style: TextStyle(fontSize: 14, color: AppColors.onVariant)),
               const Spacer(),
-              Text(value, style: const TextStyle(fontSize: 14, color: AppColors.onSurface)),
+              Text(value, style: TextStyle(fontSize: 14, color: AppColors.onSurface)),
             ],
           ),
         ),
@@ -2232,7 +2233,7 @@ class _HmsPickerDialogState extends State<_HmsPickerDialog> {
             Center(
               child: Text(
                 '${i.toString().padLeft(2, '0')}$suffix',
-                style: const TextStyle(fontSize: 16, color: AppColors.onSurface),
+                style: TextStyle(fontSize: 16, color: AppColors.onSurface),
               ),
             ),
         ],
@@ -2245,7 +2246,7 @@ class _HmsPickerDialogState extends State<_HmsPickerDialog> {
     return AlertDialog(
       backgroundColor: AppColors.surfaceLow,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      title: const Text('选择时间', style: TextStyle(fontFamily: AppFonts.display, fontSize: 22, color: AppColors.onSurface)),
+      title: Text('选择时间', style: TextStyle(fontFamily: AppFonts.display, fontSize: 22, color: AppColors.onSurface)),
       content: SizedBox(
         width: 240,
         height: 168,

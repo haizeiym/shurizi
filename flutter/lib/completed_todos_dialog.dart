@@ -66,9 +66,9 @@ class _CompletedTodosDialogState extends State<CompletedTodosDialog> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       title: Row(
         children: [
-          const Text('已完成事件', style: TextStyle(fontFamily: AppFonts.display, fontSize: 22, color: AppColors.onSurface)),
+          Text('已完成事件', style: TextStyle(fontFamily: AppFonts.display, fontSize: 22, color: AppColors.onSurface)),
           const SizedBox(width: 8),
-          Text('${completed.length}', style: const TextStyle(fontSize: 13, color: AppColors.onVariant)),
+          Text('${completed.length}', style: TextStyle(fontSize: 13, color: AppColors.onVariant)),
           const Spacer(),
           if (completed.isNotEmpty)
             TextButton(
@@ -89,7 +89,7 @@ class _CompletedTodosDialogState extends State<CompletedTodosDialog> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(color: AppColors.surface, borderRadius: BorderRadius.circular(14)),
-                child: const Text(
+                child: Text(
                   '暂无已完成的待办事件。',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 13, color: AppColors.onVariant),
@@ -117,7 +117,7 @@ class _CompletedTodosDialogState extends State<CompletedTodosDialog> {
                               children: [
                                 Text(
                                   item.text,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 14,
                                     color: AppColors.onVariant,
                                     decoration: TextDecoration.lineThrough,
@@ -126,7 +126,7 @@ class _CompletedTodosDialogState extends State<CompletedTodosDialog> {
                                 if (item.dueDate != null)
                                   Text(
                                     formatDueDate(item.dueDate!),
-                                    style: const TextStyle(fontSize: 11, color: AppColors.onVariant),
+                                    style: TextStyle(fontSize: 11, color: AppColors.onVariant),
                                   ),
                               ],
                             ),
@@ -139,7 +139,7 @@ class _CompletedTodosDialogState extends State<CompletedTodosDialog> {
                           ),
                           IconButton(
                             onPressed: () => _delete(item.id),
-                            icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.onVariant),
+                            icon: Icon(Icons.delete_outline, size: 18, color: AppColors.onVariant),
                             tooltip: '删除',
                             visualDensity: VisualDensity.compact,
                           ),
